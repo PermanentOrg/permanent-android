@@ -85,7 +85,7 @@ fun ConfirmationBottomSheet(
             // Cancel Button
             CenteredTextAndIconButton(
                 buttonColor = ButtonColor.LIGHT_BLUE,
-                text = stringResource(id = R.string.cancel),
+                text = stringResource(id = R.string.button_cancel),
                 icon = null,
                 onButtonClick = onDismiss
             )

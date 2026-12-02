@@ -1,5 +1,12 @@
 # Android · Stela V2 — storage-purchases contract (VSP-1792)
 
+> **Status 2026-12-02:** Android no longer calls this endpoint. The Add storage screen, the
+> Stripe SDK and the Remote Config key `use_stela_storage_purchase_android` were removed from the
+> app after the Google Play Payments-policy warning. The endpoint facts below stay valid for
+> other clients; "Android wiring" and "Removable once donations-firebase is closed" describe code
+> that is gone, except the unused `NetworkClient.createStoragePurchase` / `getPaymentIntent`,
+> their two service methods, the `StoragePurchase*` models and `Constants.STRIPE_URL`.
+
 Verified 2026-09-02 against the stela source on `main` (`packages/api/src/storage_purchase/*`,
 `middleware/handleError.ts`, `middleware/handleValidationError.ts`, `legacy_client.ts`), the
 published OpenAPI path (`packages/api/docs/src/paths/storage_purchase.yaml`) and the unmerged
