@@ -35,7 +35,6 @@ import org.permanent.permanent.viewmodels.StorageMenuViewModel
 @Composable
 fun StorageMenuScreen(
     viewModel: StorageMenuViewModel,
-    onAddStorageClick: () -> Unit,
     onGiftStorageClick: () -> Unit,
     onRedeemCodeClick: () -> Unit
 ) {
@@ -67,15 +66,6 @@ fun StorageMenuScreen(
                 spaceTotalBytes,
                 spaceUsedPercentage,
             )
-
-            MenuItem(
-                iconResource = painterResource(id = R.drawable.ic_plus_primary),
-                title = stringResource(R.string.add_storage),
-                subtitle = stringResource(R.string.add_storage_description),
-                showArrow = true,
-            ) { onAddStorageClick() }
-
-            Divider()
 
             MenuItem(
                 iconResource = painterResource(id = R.drawable.ic_gift_primary),
