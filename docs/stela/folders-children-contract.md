@@ -157,7 +157,7 @@ this path is new information worth sharing with backend.
   records half is **PER-10801**. The backend would rather **not** add `folderLinkId`/
   `archiveNbr` to received-shares. Android's answer (Slack reply sent 2026-09-28): they are only needed while the V1
   fallback and the V1 writes on shared items (leave share, copy/move) remain; once those
-  have V2 versions, `folderId`/`recordId` are enough. The link resolver (PER-10800) maps
+  have V2 versions, `folderId`/`recordId` are enough. The link resolver (PER-10942, was PER-10800) maps
   the other way and does not cover this.)*
   Back-to-root and root
   pull-to-refresh re-enter V1 by construction (`onRootSharesNeeded` →
@@ -1166,7 +1166,7 @@ on V1.
 ## Known backend gaps (as of 2026-07-23)
 
 Backend tickets (filed by Cecilia 2026-09-25, all in epic **PER-10752**, most planned for the
-start of next quarter): PER-10798 (gap 8), PER-10799 (gap 7), PER-10800 (gap 5), PER-10801
+start of next quarter): PER-10798 (gap 8), PER-10799 (gap 7), PER-10800 (gap 5; closed 2026-11-25, work moved to PER-10942), PER-10801
 (shared-by-me records, Shares root), PER-10802 (docs, spec-vs-reality table), PER-10803
 (pagination).
 
@@ -1238,7 +1238,11 @@ start of next quarter): PER-10798 (gap 8), PER-10799 (gap 7), PER-10800 (gap 5),
    picture (also record `archiveNbr → recordId`, share `token → shareLinkId`, and
    `archiveNbr →` public root `folderId`) and the ranked backend asks covering all four.
    **Filed as PER-10800 (2026-09-25):** a discussion ticket — a resolver, or a product
-   decision to break old links. Start of next quarter, may slip.
+   decision to break old links. **Closed 2026-11-25 — the backend chose the resolver:
+   PER-10942 "[stela] Create getId endpoint"** (open). It takes a `folder_linkId` or an
+   `archiveNbr` and returns `{ itemType: record | folder, itemId }`. As written it covers
+   the folder and record lookups; the share `token → shareLinkId` lookup and the
+   public root by `archiveNbr` are not mentioned.
 6. **No V2 search endpoint** *(confirmed during VSP-1806, 2026-08-11)*. The search query
    itself stays on V1 `POST search/folderAndRecord` (hard-capped at 10 results, no
    pagination) — neither the stela docs nor the merged iOS code have any V2 search
@@ -1312,6 +1316,13 @@ The four stela-docs items from the backend-asks artifact are filed as **PER-1080
 (2026-09-25). Its notes ask what the `/children` authorization item means, and call the
 record-miss item a possible duplicate of PER-10798. Answered in Slack 2026-09-28 — it is not: a missing record answers
 `200 {}` even with a valid token.
+
+The `/children` authorization item: Liam asked (Slack, 2026-11-25) in what situation children
+are left out of a 200. Answered 2026-11-26: a partial list with a valid token was **never
+seen**. The statement comes from reading the children query, which filters items per caller,
+so missing access gives a 200 without those items, not a 401 or 403. The only live case is
+the invalid-token one (gap 8, PER-10798): `200` with an empty list. For the docs it is enough
+to say that `/children` returns no error for missing access, only the items the caller may see.
 
 | Doc/ticket claim | Reality |
 |---|---|
