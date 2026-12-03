@@ -159,7 +159,7 @@
     <string name="my_files_sort_criteria_file_type">File Type</string>
     <string name="my_files_no_files_root">Files in your archive appear here first. Click the \"+\" button below to upload files.</string>
     <string name="folder_is_empty">This folder is empty</string>
-    <string name="my_files_quota_exceeded_title">Quota Exceeded</string>
+    <string name="my_files_quota_exceeded_title">Storage Balance Exceeded</string>
     <string name="my_files_quota_exceeded_message">Your archive is full. New uploads are paused.</string>
 
     <string name="shared_by_me_tab_name_">Shared by me</string>
