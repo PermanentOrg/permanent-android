@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-feature
         android:name="android.hardware.camera"
@@ -26,9 +25,6 @@
         android:supportsRtl="true"
         android:theme="@style/NoActionBarTheme">
 
-        <meta-data
-            android:name="com.google.android.gms.wallet.api.enabled"
-            android:value="true" />
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${GMP_KEY}" />
@@ -127,25 +123,5 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Stripe screens we never open (only GooglePayLauncher is used); they crash when launched without args -->
-        <activity
-            android:name="com.stripe.android.paymentsheet.PaymentSheetActivity"
-            tools:node="remove" />
-        <activity
-            android:name="com.stripe.android.paymentsheet.PaymentOptionsActivity"
-            tools:node="remove" />
-        <activity
-            android:name="com.stripe.android.view.PaymentMethodsActivity"
-            tools:node="remove" />
-        <activity
-            android:name="com.stripe.android.view.AddPaymentMethodActivity"
-            tools:node="remove" />
-        <activity
-            android:name="com.stripe.android.view.PaymentFlowActivity"
-            tools:node="remove" />
-        <activity
-            android:name="com.stripe.android.payments.paymentlauncher.PaymentLauncherConfirmationActivity"
-            tools:node="remove" />
     </application>
 </manifest>

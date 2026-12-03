@@ -34,7 +34,6 @@ class StorageMenuFragment : PermanentBaseFragment() {
                 MaterialTheme {
                     StorageMenuScreen(
                         viewModel,
-                        onAddStorageClick = { findNavController().navigate(R.id.action_storageMenuFragment_to_addStorageFragment) },
                         onGiftStorageClick = {
                             val bundle = bundleOf(
                                 MainActivity.SPACE_TOTAL_KEY to viewModel.getSpaceTotal().value,

@@ -5,10 +5,6 @@
         <value>1.0.0</value>
     </entry>
     <entry>
-        <key>use_stela_storage_purchase_android</key>
-        <value>true</value>
-    </entry>
-    <entry>
         <key>popular_public_archives_android</key>
         <value>{
             "archives": [

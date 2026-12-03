@@ -135,21 +135,12 @@
         android:name="org.permanent.permanent.ui.storage.StorageMenuFragment"
         android:label="@string/storage">
         <action
-            android:id="@+id/action_storageMenuFragment_to_addStorageFragment"
-            app:destination="@id/addStorageFragment" />
-        <action
             android:id="@+id/action_storageMenuFragment_to_giftStorageFragment"
             app:destination="@id/giftStorageFragment" />
         <action
             android:id="@+id/action_storageMenuFragment_to_redeemCodeFragment"
             app:destination="@id/redeemCodeFragment" />
     </fragment>
-
-    <fragment
-        android:id="@+id/addStorageFragment"
-        android:name="org.permanent.permanent.ui.storage.AddStorageFragment"
-        android:label="@string/add_storage"
-        tools:layout="@layout/fragment_add_storage" />
 
     <fragment
         android:id="@+id/giftStorageFragment"

@@ -3,7 +3,6 @@ package org.permanent.permanent.ui.public
 import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.DisplayMetrics
@@ -12,7 +11,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.Toast
-import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import androidx.databinding.DataBindingUtil
 import androidx.lifecycle.MutableLiveData
@@ -25,7 +23,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.permanent.permanent.BuildConfig
 import org.permanent.permanent.FeatureFlags
 import org.permanent.permanent.R
 import org.permanent.permanent.databinding.DialogCancelUploadsBinding
@@ -142,16 +139,7 @@ class PublicFilesFragment : PermanentBaseFragment() {
         val alertDialog: AlertDialog.Builder = AlertDialog.Builder(activity)
         alertDialog.setTitle(R.string.my_files_quota_exceeded_title)
         alertDialog.setMessage(R.string.my_files_quota_exceeded_message)
-        alertDialog.setPositiveButton(
-            R.string.yes_button
-        ) { _, _ ->
-            val intent = Intent(Intent.ACTION_VIEW)
-            intent.data = BuildConfig.ADD_STORAGE_URL.toUri()
-            startActivity(intent)
-        }
-        alertDialog.setNegativeButton(
-            R.string.no_button
-        ) { _, _ -> }
+        alertDialog.setPositiveButton(R.string.ok) { _, _ -> }
         val alert: AlertDialog = alertDialog.create()
         alert.setCanceledOnTouchOutside(false)
         alert.show()
