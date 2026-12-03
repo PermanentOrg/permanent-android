@@ -1,6 +1,6 @@
 # Shareable links vs. Stela V2 — remaining V1 dependencies
 
-Status as of 2026-08-11. Full discussion: [VSP-1810](https://permanent.atlassian.net/browse/VSP-1810) (comments).
+Status as of 2026-11-26. Full discussion: [VSP-1810](https://permanent.atlassian.net/browse/VSP-1810) (comments).
 
 ## The problem in one line
 
@@ -57,3 +57,24 @@ Related, not a link: push notification payloads (`SHARE_LINK_REQUEST`, `SHARE_IN
 3. Add database ids to the URL format — requires web + both mobile apps, and all previously shared links would still need option 1 or 2.
 
 Not urgent — all V1 fallbacks work today. But every public/shared link keeps V1 navigation alive until this is resolved.
+
+## Backend status (2026-11-25)
+
+The discussion ticket PER-10800 is closed. The backend chose a resolver: **PER-10942 "[stela] Create getId endpoint"** (open, unassigned, epic PER-10752).
+
+Planned shape, from the ticket: the endpoint takes either a `folder_linkId` or an `archiveNbr` and returns
+
+```
+{ itemType: record | folder, itemId: recordId | folderId }
+```
+
+The client then loads the item with the normal V2 endpoint for that type.
+
+| # | Dependency | Covered by PER-10942 as written |
+|---|---|---|
+| 1 | `folder_linkId → folderId` | Yes |
+| 2 | record `archiveNbr → recordId` | Yes |
+| 3 | share `token → shareLinkId` | Not mentioned |
+| 4 | `archiveNbr →` public root `folderId` | Not mentioned (the ticket does not say what an archive's own `archiveNbr` returns) |
+
+The FCM push fallbacks (`requestFolderBy`, `requestRecordBy`) hold a `folder_linkId`, so lookup 1 should cover them once the endpoint ships.
