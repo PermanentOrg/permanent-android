@@ -5,6 +5,8 @@ class RecordVO {
     var displayName: String? = null
     var description: String? = null
     var displayDT: String? = null
+    var displayTime: String? = null
+    var timezone: String? = null
     var createdDT: String? = null
     var updatedDT: String? = null
     var derivedDT: String? = null

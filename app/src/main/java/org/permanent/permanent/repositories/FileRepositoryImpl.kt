@@ -12,6 +12,7 @@ import org.permanent.permanent.R
 import org.permanent.permanent.mapper.toLocationInputJson
 import org.permanent.permanent.mapper.toRecordV2
 import org.permanent.permanent.mapper.toRecordVO
+import org.permanent.permanent.models.ZoneChange
 import org.permanent.permanent.models.AccessRole
 import org.permanent.permanent.models.NavigationFolderIdentifier
 import org.permanent.permanent.models.Record
@@ -882,20 +883,20 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
     }
 
     override fun updateRecords(
-        fileDataList: List<FileData?>, fields: Set<RecordField>, listener: IResponseListener
+        fileDataList: List<FileData?>,
+        fields: Set<RecordField>,
+        listener: IResponseListener,
+        retryOnV1: Boolean,
+        zone: ZoneChange
     ) {
-        val sessionArchiveId = stelaPatchSessionArchiveId()
         val fileData = fileDataList.filterNotNull()
-        val patches = if (sessionArchiveId == null || RecordField.DATE in fields ||
-            fileData.size != fileDataList.size ||
-            !fileData.all { isEligibleForStelaPatch(it.recordId, it.archiveId, sessionArchiveId) }
-        ) null
+        val patches = if (fileData.size != fileDataList.size || !fileData.all(::canPatchOnV2)) null
         else fileData.toPatchesOrNull({ it.recordId }) {
-            metadataPatchBody(it.displayName, it.description, fields)
+            metadataPatchBody(it.displayName, it.description, it.displayTime, fields)?.putZone(zone, it.timezone)
         }
-        patchV2OrV1(patches, R.string.file_info_update_success, listener) {
-            updateRecordsV1(fileDataList, listener)
-        }
+        val clearsDate = RecordField.DATE in fields && fileData.any { it.displayTime == null }
+        val v1 = if (clearsDate) null else { { updateRecordsV1(fileDataList, listener) } }
+        patchV2OrV1(patches, R.string.file_info_update_success, listener, retryOnV1, v1)
     }
 
     private fun updateRecordsV1(fileDataList: List<FileData?>, listener: IResponseListener) {
@@ -926,7 +927,7 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
         val patches = if (sessionArchiveId == null || body == null ||
             !records.all { it.isEligibleForStelaPatch(sessionArchiveId) }
         ) null
-        else records.map { it.stelaRecordId to body }
+        else records.flatMap { locationPatches(it.stelaRecordId, body) }
         patchV2OrV1(patches, R.string.file_info_update_success, listener) {
             updateMultipleRecordsV1(records, locnVO, listener)
         }
@@ -952,6 +953,78 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
                 listener.onFailed(t.message)
             }
         })
+    }
+
+    override fun updateRecordDates(
+        records: MutableList<Record>, zone: ZoneChange, retryOnV1: Boolean, listener: IResponseListener
+    ) {
+        val patches = if (!canPatchOnV2(records)) null
+        else records.map { it.stelaRecordId to datePatchBody(it.displayTime).putZone(zone, it.timezone) }
+        val clearsDate = records.any { it.displayTime == null }
+        val v1 = if (clearsDate) null else { { updateMultipleRecords(records, isFolderRecordType = false, listener) } }
+        patchV2OrV1(patches, R.string.file_info_update_success, listener, retryOnV1, v1)
+    }
+
+    override fun updateFolderDisplayTime(
+        folderId: Int, archiveId: Int?, displayTime: String?, listener: IResponseListener
+    ) {
+        patchFolder(folderId, archiveId, datePatchBody(displayTime), listener) { it?.displayTime == displayTime }
+    }
+
+    override fun updateFolderLocation(
+        folderId: Int, archiveId: Int?, locnVO: LocnVO, listener: IResponseListener
+    ) {
+        val body = locnVO.toLocationPatchBody()
+        if (body == null) {
+            listener.onFailed(context.getString(R.string.generic_error))
+            return
+        }
+        patchFolder(folderId, archiveId, body, listener) { it?.location?.id != null }
+    }
+
+    override fun clearRecordLocation(recordId: Int, archiveId: Int?, listener: IResponseListener) {
+        val sessionArchiveId = stelaPatchSessionArchiveId()
+        if (sessionArchiveId == null || !isEligibleForStelaPatch(recordId, archiveId, sessionArchiveId)) {
+            listener.onFailed(context.getString(R.string.generic_error))
+            return
+        }
+        val patches = listOf(recordId to clearLocationBody())
+        patchRecordsV2(patches, R.string.file_location_update_success, listener) {
+            listener.onFailed(context.getString(R.string.generic_error))
+        }
+    }
+
+    // V2 only: success means the response shows the change applied.
+    private fun patchFolder(
+        folderId: Int,
+        archiveId: Int?,
+        body: JSONObject,
+        listener: IResponseListener,
+        isApplied: (ItemDTO?) -> Boolean
+    ) {
+        val sessionArchiveId = stelaPatchSessionArchiveId()
+        if (sessionArchiveId == null || !isEligibleForStelaPatch(folderId, archiveId, sessionArchiveId)) {
+            listener.onFailed(context.getString(R.string.generic_error))
+            return
+        }
+        NetworkClient.instance().patchFolderV2(folderId, body)
+            .enqueue(object : Callback<FolderPatchResponse> {
+
+                override fun onResponse(
+                    call: Call<FolderPatchResponse>,
+                    response: Response<FolderPatchResponse>
+                ) {
+                    if (response.isSuccessful && isApplied(response.body()?.data)) {
+                        listener.onSuccess(null)
+                    } else {
+                        listener.onFailed(context.getString(R.string.generic_error))
+                    }
+                }
+
+                override fun onFailure(call: Call<FolderPatchResponse>, t: Throwable) {
+                    listener.onFailed(t.message)
+                }
+            })
     }
 
     override fun renameRecords(records: MutableList<Record>, listener: IResponseListener) {
@@ -1040,7 +1113,7 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
         val patches = if (sessionArchiveId == null || body == null ||
             !isEligibleForStelaPatch(fileData.recordId, fileData.archiveId, sessionArchiveId)
         ) null
-        else listOf(fileData.recordId to body)
+        else locationPatches(fileData.recordId, body)
         patchV2OrV1(patches, R.string.file_location_update_success, listener) {
             updateRecordLocationV1(locnVO, fileData, listener)
         }
@@ -1092,21 +1165,54 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
     private fun namePatchBody(displayName: String?): JSONObject? =
         displayName?.takeIf { it.isNotBlank() }?.let { JSONObject().put("displayName", it) }
 
+    // A null displayTime clears the date. V1 cannot clear.
+    private fun datePatchBody(displayTime: String?): JSONObject =
+        JSONObject().put("displayTime", displayTime ?: JSONObject.NULL)
+
+    // [current] is the item's zone before the edit. A null on an item without a zone is not sent:
+    // on an item with no Location it would create an empty Location row.
+    private fun JSONObject.putZone(change: ZoneChange, current: String?): JSONObject = apply {
+        val value: Any = when (change) {
+            ZoneChange.Keep -> return@apply
+            is ZoneChange.Set -> change.id
+            ZoneChange.Clear -> if (current == null) return@apply else JSONObject.NULL
+        }
+        put("location", JSONObject().put("timezone", value))
+    }
+
+    override fun canPatchOnV2(records: List<Record>): Boolean {
+        val sessionArchiveId = stelaPatchSessionArchiveId() ?: return false
+        return records.isNotEmpty() && records.all { it.isEligibleForStelaPatch(sessionArchiveId) }
+    }
+
+    override fun canPatchOnV2(fileData: FileData): Boolean {
+        val sessionArchiveId = stelaPatchSessionArchiveId() ?: return false
+        return isEligibleForStelaPatch(fileData.recordId, fileData.archiveId, sessionArchiveId)
+    }
+
     // Null when a requested field cannot be expressed on V2 or nothing is left to send.
     // A blank description clears (the server rejects "").
     private fun metadataPatchBody(
-        displayName: String?, description: String?, fields: Set<RecordField>
+        displayName: String?, description: String?, displayTime: String?, fields: Set<RecordField>
     ): JSONObject? {
         val body = if (RecordField.NAME in fields) namePatchBody(displayName) ?: return null
         else JSONObject()
         if (RecordField.DESCRIPTION in fields) {
             body.put("description", description?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
         }
+        if (RecordField.DATE in fields) body.put("displayTime", displayTime ?: JSONObject.NULL)
         return body.takeIf { it.length() > 0 }
     }
 
     private fun LocnVO.toLocationPatchBody(): JSONObject? =
         toLocationInputJson()?.let { JSONObject().put("location", it) }
+
+    private fun clearLocationBody(): JSONObject = JSONObject().put("locationId", JSONObject.NULL)
+
+    // Stela merges a location PATCH into the record's current row, so old fields survive and
+    // copies sharing that row change too. Unlinking first makes the PATCH write a new row.
+    private fun locationPatches(recordId: Int, body: JSONObject): List<Pair<Int, JSONObject>> =
+        listOf(recordId to clearLocationBody(), recordId to body)
 
     // Null when any item has no expressible body — the whole edit then runs V1.
     private fun <T> List<T>.toPatchesOrNull(
@@ -1114,19 +1220,31 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
     ): List<Pair<Int, JSONObject>>? =
         mapNotNull { item -> body(item)?.let { recordId(item) to it } }.takeIf { it.size == size }
 
-    // V2 first; any failure re-applies the same values through the V1 call, which also runs
-    // when there is nothing eligible to PATCH.
+    // V2 first; the V1 call runs when there is nothing eligible to PATCH, and re-applies the
+    // same values after a V2 failure unless retryOnV1 is off. A null v1 is an edit V1 can't make.
     private fun patchV2OrV1(
         patches: List<Pair<Int, JSONObject>>?,
         successMessageRes: Int,
         listener: IResponseListener,
-        v1: () -> Unit
+        retryOnV1: Boolean = true,
+        v1: (() -> Unit)?
     ) {
+        val fallback = v1?.takeIf { retryOnV1 || patches.isNullOrEmpty() }
+            ?: { listener.onFailed(context.getString(R.string.generic_error)) }
         if (patches.isNullOrEmpty()) {
-            v1()
+            fallback()
             return
         }
-        // Serial, stops at the first failure. These PATCHes set values, so re-sending is harmless.
+        patchRecordsV2(patches, successMessageRes, listener, fallback)
+    }
+
+    // Serial, stops at the first failure. These PATCHes set values, so re-sending is harmless.
+    private fun patchRecordsV2(
+        patches: List<Pair<Int, JSONObject>>,
+        successMessageRes: Int,
+        listener: IResponseListener,
+        onV2Failure: () -> Unit
+    ) {
         fun patchNext(index: Int) {
             if (index == patches.size) {
                 listener.onSuccess(context.getString(successMessageRes))
@@ -1135,10 +1253,10 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
             val (recordId, body) = patches[index]
             NetworkClient.instance().patchRecordV2(recordId, body).enqueue(object : Callback<Void> {
                 override fun onResponse(call: Call<Void>, response: Response<Void>) {
-                    if (response.isSuccessful) patchNext(index + 1) else v1()
+                    if (response.isSuccessful) patchNext(index + 1) else onV2Failure()
                 }
 
-                override fun onFailure(call: Call<Void>, t: Throwable) = v1()
+                override fun onFailure(call: Call<Void>, t: Throwable) = onV2Failure()
             })
         }
         patchNext(0)

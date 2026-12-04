@@ -30,13 +30,19 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.YearMonth
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.Date
 import java.util.Locale
 
@@ -82,25 +88,20 @@ fun gbToBytes(gb: Int): Long = gb.toLong() * 1024 * 1024 * 1024
 
 fun mbToBytes(mb: Int): Long = mb.toLong() * 1024 * 1024
 
+// Must match iOS readableFileSize: 1000-based units, at most one decimal, always a period
 fun bytesToHumanReadableString(bytes: Long): String {
-    val unit = 1024.0
-    if (bytes < unit)
-        return "$bytes B"
-    var result = bytes.toDouble()
-    val unitsToUse = "KMGTPE"
-    var i = 0
-    val unitsCount = unitsToUse.length
-    while (true) {
-        result /= unit
-        if (result < unit || i == unitsCount - 1)
-            break
-        ++i
+    if (bytes <= 0) return ""
+    val units = listOf("bytes", "KB", "MB", "GB", "TB", "PB")
+    var value = bytes.toDouble()
+    var unitIndex = 0
+    while (value >= 1000 && unitIndex < units.lastIndex) {
+        value /= 1000
+        unitIndex++
     }
-    return with(StringBuilder(9)) {
-        append(String.format("%.2f ", result))
-        append(unitsToUse[i])
-        append("B")
-    }.toString()
+    val number = if (unitIndex == 0) bytes.toString()
+    else DecimalFormat("0.#", DecimalFormatSymbols(Locale.US)).format(value)
+    val unit = if (bytes == 1L) "byte" else units[unitIndex]
+    return "$number $unit"
 }
 
 fun bytesToCustomHumanReadableString(bytes: Long, showDecimal: Boolean): String {
@@ -132,8 +133,8 @@ fun bytesToCustomHumanReadableString(bytes: Long, showDecimal: Boolean): String 
     }.toString()
 }
 
-private val BACKEND_DATE_TIME_FORMATTER: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+internal val BACKEND_DATE_TIME_FORMATTER: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
 
 /**
  * Convert a LocalDate to a backend datetime string.
@@ -152,16 +153,53 @@ fun String.toLocalDateUtc(): LocalDate =
         .atZone(ZoneOffset.UTC)
         .toLocalDate()
 
-fun String?.toDisplayDate(): String {
-    if (this.isNullOrBlank()) return ""
-    return try {
-        val inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
-        val outputFormatter = DateTimeFormatter.ofPattern("MMM. d, yyyy", Locale.US)
-        val date = LocalDateTime.parse(this, inputFormatter)
-        date.format(outputFormatter)
-    } catch (e: Exception) {
-        "" // return empty if parsing fails
+// "yyyy-MM-dd" (start of day) or "yyyy-MM-dd HH:mm:ss" (trailing fraction/zone ignored), else null.
+fun String.toLocalDateTimeOrNull(): LocalDateTime? = try {
+    if (length == 10) LocalDate.parse(this).atStartOfDay()
+    else LocalDateTime.parse(take(19), BACKEND_DATE_TIME_FORMATTER)
+} catch (e: DateTimeParseException) {
+    null
+}
+
+private val INFO_ROW_MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)
+private val INFO_ROW_DAY = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US)
+private val CLOCK = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+
+// A shownDate as File Info's Date row: "October 23, 1985 • 5:00 PM", "October 1985" or "1985".
+// Anything else is shown verbatim.
+fun String.toInfoRowDate(): String = try {
+    when (length) {
+        4 -> this
+        7 -> YearMonth.parse(this).format(INFO_ROW_MONTH)
+        10 -> LocalDate.parse(this).format(INFO_ROW_DAY)
+        else -> toLocalDateTimeOrNull()?.let { "${it.format(INFO_ROW_DAY)} • ${it.toClockText()}" } ?: this
     }
+} catch (e: DateTimeParseException) {
+    this
+}
+
+// "5:00 PM".
+fun LocalDateTime.toClockText(): String = format(CLOCK)
+
+// The Info row date with the zone after the time ("May 12, 1990 • 10:30 AM EDT").
+fun String.withZone(zone: String?): String = zone?.let { "$this $it" } ?: this
+
+// An ISO date-time with "Z" or an offset -> "yyyy-MM-dd HH:mm:ss" in [zone], else null.
+fun String.toDateTimeIn(zone: ZoneId): String? = try {
+    OffsetDateTime.parse(this).atZoneSameInstant(zone).format(BACKEND_DATE_TIME_FORMATTER)
+} catch (e: DateTimeParseException) {
+    null
+}
+
+// Legacy dates are UTC "yyyy-MM-dd HH:mm:ss" on the wire; the app shows and edits them in local
+// time. Dates without a time, and anything unparseable, pass through unchanged.
+fun String.utcToLocalDateTime(): String = shiftDateTime(ZoneOffset.UTC, ZoneId.systemDefault())
+
+private fun String.shiftDateTime(from: ZoneId, to: ZoneId): String = if (length != 19) this else try {
+    LocalDateTime.parse(this, BACKEND_DATE_TIME_FORMATTER).atZone(from)
+        .withZoneSameInstant(to).format(BACKEND_DATE_TIME_FORMATTER)
+} catch (e: DateTimeParseException) {
+    this
 }
 
 @SuppressLint("SimpleDateFormat")

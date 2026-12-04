@@ -83,18 +83,26 @@ class EditFileNamesViewModel(application: Application) : ObservableAndroidViewMo
     }
 
     fun formatDate(text: String, before: Boolean, dateOption: SequenceDateOptions) {
-        var record = records.firstOrNull()
-        var date = when(dateOption) {
-            SequenceDateOptions.CREATED -> record?.fileData?.displayDate
-            SequenceDateOptions.UPLOADED -> record?.fileData?.createdDate
-            SequenceDateOptions.LAST_MODIFIED -> record?.fileData?.updatedDate
+        val record = records.firstOrNull() ?: return
+        val date = sequenceDate(record, dateOption)
+        val name = when {
+            date == null -> record.displayName
+            before -> date + text
+            else -> text + date
         }
-        if(before) {
-            uiState.value = uiState.value.copy(fileName = date + text)
-        } else {
-            uiState.value = uiState.value.copy(fileName = text + date)
-        }
+        uiState.value = uiState.value.copy(fileName = name)
     }
+
+    // Files that keep their names: the chosen date is missing or not one exact date.
+    fun skippedCount(dateOption: SequenceDateOptions): Int =
+        records.count { sequenceDate(it, dateOption) == null }
+
+    private fun sequenceDate(record: Record, dateOption: SequenceDateOptions): String? =
+        when (dateOption) {
+            SequenceDateOptions.CREATED -> record.fileData?.fileNameDate
+            SequenceDateOptions.UPLOADED -> record.fileData?.createdDate
+            SequenceDateOptions.LAST_MODIFIED -> record.fileData?.updatedDate
+        }?.takeIf { it.isNotEmpty() }
 
     fun formatCount(text: String, before: Boolean, count: String) {
         if(before) {
@@ -134,22 +142,15 @@ class EditFileNamesViewModel(application: Application) : ObservableAndroidViewMo
     }
 
     fun applyChanges(text: String, before: Boolean, dateOption: SequenceDateOptions) {
+        val renamed = mutableListOf<Record>()
         for (record in records) {
-            var date = when(dateOption) {
-                SequenceDateOptions.CREATED -> record.fileData?.displayDate
-                SequenceDateOptions.UPLOADED -> record.fileData?.createdDate
-                SequenceDateOptions.LAST_MODIFIED -> record.fileData?.updatedDate
-            }
-
-            var newName = if(before) {
-                date + text
-            } else {
-                text + date
-            }
-            record.displayName = newName
+            val date = sequenceDate(record, dateOption) ?: continue
+            record.displayName = if (before) date + text else text + date
+            renamed += record
         }
+        if (renamed.isEmpty()) return
 
-        applyChanges()
+        applyChanges(renamed)
     }
 
     fun applyChanges(text: String, before: Boolean, count: String) {
@@ -174,9 +175,9 @@ class EditFileNamesViewModel(application: Application) : ObservableAndroidViewMo
         uiState.value = currentState.toggleIsBusy()
     }
 
-    private fun applyChanges() {
+    private fun applyChanges(renamed: MutableList<Record> = records) {
         toggleLoading()
-        fileRepository.renameRecords(records, object : IResponseListener {
+        fileRepository.renameRecords(renamed, object : IResponseListener {
             override fun onSuccess(message: String?) {
                 onFileNameChanged.value = appContext.getString(R.string.file_names_updated)
                 toggleLoading()

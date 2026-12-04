@@ -2,6 +2,7 @@ package org.permanent.permanent.repositories
 
 import okhttp3.MediaType
 import okhttp3.ResponseBody
+import org.permanent.permanent.models.ZoneChange
 import org.permanent.permanent.models.NavigationFolderIdentifier
 import org.permanent.permanent.models.Record
 import org.permanent.permanent.models.Tag
@@ -137,11 +138,16 @@ interface IFileRepository {
         listener: IResponseListener
     )
 
-    // The fields an edit changed: the V2 write carries only these. DATE has no V2 field.
+    // The fields an edit changed: the V2 write carries only these (DATE as displayTime).
     enum class RecordField { NAME, DESCRIPTION, DATE }
 
+    // retryOnV1 = false: a V2 failure is reported instead of re-sent through V1.
     fun updateRecords(
-        fileDataList: List<FileData?>, fields: Set<RecordField>, listener: IResponseListener
+        fileDataList: List<FileData?>,
+        fields: Set<RecordField>,
+        listener: IResponseListener,
+        retryOnV1: Boolean = true,
+        zone: ZoneChange = ZoneChange.Keep
     )
 
     fun updateRecord(locnVO: LocnVO, fileData: FileData, listener: IResponseListener)
@@ -154,6 +160,27 @@ interface IFileRepository {
 
     // Bulk rename: each record's displayName is already set to its new value.
     fun renameRecords(records: MutableList<Record>, listener: IResponseListener)
+
+    // Bulk date: each record's displayTime (V2) and displayDate (V1) are already set; a null
+    // displayTime clears. retryOnV1 = false: a V2 failure is reported instead of re-sent through V1.
+    fun updateRecordDates(
+        records: MutableList<Record>, zone: ZoneChange, retryOnV1: Boolean, listener: IResponseListener
+    )
+
+    // True when the edit goes to a V2 PATCH, the only route that stores a time zone.
+    fun canPatchOnV2(records: List<Record>): Boolean
+
+    fun canPatchOnV2(fileData: FileData): Boolean
+
+    // A null displayTime clears the date.
+    fun updateFolderDisplayTime(
+        folderId: Int, archiveId: Int?, displayTime: String?, listener: IResponseListener
+    )
+
+    // Stela cannot clear a folder's location; only records have clearRecordLocation.
+    fun updateFolderLocation(folderId: Int, archiveId: Int?, locnVO: LocnVO, listener: IResponseListener)
+
+    fun clearRecordLocation(recordId: Int, archiveId: Int?, listener: IResponseListener)
 
     fun searchRecords(query: String?, tags: List<Tag>, listener: IOnRecordsRetrievedListener)
 

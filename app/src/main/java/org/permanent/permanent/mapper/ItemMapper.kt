@@ -18,6 +18,8 @@ import org.permanent.permanent.network.models.RecordVO
 import org.permanent.permanent.network.models.ShareVO
 import org.permanent.permanent.network.models.TagVO
 import org.permanent.permanent.ui.myFiles.SortType
+import org.permanent.permanent.ui.toDateTimeIn
+import java.time.ZoneOffset
 
 
 fun ItemDTO.toRecord(): Record {
@@ -30,7 +32,9 @@ fun ItemDTO.toRecord(): Record {
     rec.folderId = folderId?.toIntOrNull()
     rec.recordId = recordId?.toIntOrNull()
     rec.displayName = displayName
-    rec.displayDate = displayDate?.replace("T", " ")
+    rec.displayDate = displayDate?.toV1Timestamp()
+    rec.displayTime = displayTime
+    rec.timezone = location?.timezone.orNullIfBlank()
     rec.thumbURL200 = thumbUrl200
     rec.thumbURL2000 = thumbUrl2000
     rec.archiveId = archive?.id?.toIntOrNull()
@@ -59,7 +63,9 @@ fun ItemDTO.toRecordV2(includePendingInvitesAsShares: Boolean = true): Record {
     rec.recordId = recordId?.toIntOrNull()
     rec.displayName = displayName
     // Records date via displayDate, folders via displayTimestamp.
-    rec.displayDate = (displayDate ?: displayTimestamp)?.replace("T", " ")
+    rec.displayDate = (displayDate ?: displayTimestamp)?.toV1Timestamp()
+    rec.displayTime = displayTime
+    rec.timezone = location?.timezone.orNullIfBlank()
     rec.archiveId = resolvedArchiveId()
     rec.archiveNr = resolvedArchiveNr()
     rec.parentFolderLinkId = resolvedParentFolderLinkId()
@@ -103,6 +109,8 @@ fun ItemDTO.toRecordVO(): RecordVO = RecordVO().also { vo ->
     vo.displayName = displayName
     vo.description = description
     vo.displayDT = displayDate?.toV1Timestamp()
+    vo.displayTime = displayTime
+    vo.timezone = location?.timezone.orNullIfBlank()
     // No derivedDT on V2; displayDate starts as the derived date, so the "Created" row uses it.
     vo.derivedDT = vo.displayDT
     vo.createdDT = createdAt?.toV1Timestamp()
@@ -149,7 +157,7 @@ private fun LocationDTO.toLocnVO(): LocnVO? = LocnVO().also { vo ->
     vo.locnId = id?.toIntOrNull()
     vo.streetNumber = streetNumber.orNullIfBlank()
     vo.streetName = streetName.orNullIfBlank()
-    vo.locality = locality.orNullIfBlank()
+    vo.locality = locality.orNullIfBlank() ?: city.orNullIfBlank()
     vo.adminOneName = state.orNullIfBlank()
     vo.country = country.orNullIfBlank()
     vo.countryCode = countryCode.orNullIfBlank()
@@ -160,9 +168,9 @@ private fun LocationDTO.toLocnVO(): LocnVO? = LocnVO().also { vo ->
         .any { it != null }
 }
 
-// V2 timestamps ("2022-01-01T00:00:00.000Z", "…+00:00") -> V1's "yyyy-MM-dd HH:mm:ss".
+// V2 timestamps ("2022-01-01T00:00:00.000Z", "…+00:00") -> V1's UTC "yyyy-MM-dd HH:mm:ss".
 private fun String.toV1Timestamp(): String =
-    substringBefore('.').substringBefore('+').removeSuffix("Z").replace('T', ' ')
+    toDateTimeIn(ZoneOffset.UTC) ?: take(19).replace('T', ' ')
 
 // Records send archive/parent ids flat, folders nest them.
 private fun ItemDTO.resolvedArchiveId(): Int? = (archive?.id ?: archiveId)?.toIntOrNull()

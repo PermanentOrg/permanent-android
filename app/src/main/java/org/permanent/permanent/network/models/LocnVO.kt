@@ -10,6 +10,8 @@ class LocnVO() : Parcelable {
     var streetNumber: String? = null
     var streetName: String? = null
     var locality: String? = null
+    // V1 reads send Web-set cities here, with locality empty.
+    var city: String? = null
     var adminOneName: String? = null
     var countryCode: String? = null
     var latitude: Double? = null
@@ -23,6 +25,7 @@ class LocnVO() : Parcelable {
         streetNumber = parcel.readString()
         streetName = parcel.readString()
         locality = parcel.readString()
+        city = parcel.readString()
         adminOneName = parcel.readString()
         countryCode = parcel.readString()
         latitude = parcel.readValue(Double::class.java.classLoader) as? Double
@@ -32,14 +35,20 @@ class LocnVO() : Parcelable {
 
     fun getUIAddress(): String {
         if (uiAddress.isNullOrEmpty()) {
-            // V2 writes store no countryCode, so fall back to the country name.
-            val street = listOfNotNull(streetNumber, streetName).joinToString(" ")
-            uiAddress = listOf(street, locality, adminOneName, countryCode ?: country)
-                .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
-                .joinToString(", ")
+            uiAddress = address(countryCode ?: country)
         }
 
         return uiAddress!!
+    }
+
+    // Records show the country name, like Web: V2 writes store no countryCode, V1 writes do.
+    fun getRecordAddress(): String = address(country ?: countryCode)
+
+    private fun address(countryPart: String?): String {
+        val street = listOfNotNull(streetNumber, streetName).joinToString(" ")
+        return listOf(street, locality ?: city, adminOneName, countryPart)
+            .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+            .joinToString(", ")
     }
 
     override fun writeToParcel(parcel: Parcel, flags: Int) {
@@ -49,6 +58,7 @@ class LocnVO() : Parcelable {
         parcel.writeString(streetNumber)
         parcel.writeString(streetName)
         parcel.writeString(locality)
+        parcel.writeString(city)
         parcel.writeString(adminOneName)
         parcel.writeString(countryCode)
         parcel.writeValue(latitude)

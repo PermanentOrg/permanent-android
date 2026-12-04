@@ -120,8 +120,8 @@ this path is new information worth sharing with backend.
   share-membership leg (caller account → `access` table on the item's own
   `folder_linkid`); access rows **propagate to descendants** of shared folders. iOS
   shipped the same drill-in in PR #574 and never reverted it. The old "membership-foreign
-  ✗" access-map entry was inferred from #576's PATCH failure — a write; reads and writes
-  authorize differently (reads filter, writes reject).
+  ✗" access-map entry was inferred from a PATCH — a write, and one never reproduced on
+  Android; reads and writes authorize differently (reads filter, writes reject).
 - **Per-item permissions come from the payload, not a stamp.** V2 children DO carry a
   top-level caller-resolved `accessRole` (share-membership-aware — stela computes
   least-permissive of caller-archive role and share role per pair, most permissive
@@ -140,6 +140,10 @@ this path is new information worth sharing with backend.
   `isCreateAvailable`/the record menu rely on that. The by-me tab overrides with the
   session archive's role — retained VSP-1803 behavior, equivalent for own-archive
   content, not a payload gap.
+- **The shares ROOT listing carries no `displayTime`** — the V1 `getShares` items hold only
+  the legacy `displayDT`. Root rows therefore show no date while `edtf-date` is on, and
+  "Adjust date and time" from the root item menu loads the record (`getFileData`) before
+  it opens, so a complex EDTF date is blocked there too (verified on staging 2026-11-19).
 - **The shares ROOT listing stays V1** (`POST share/getShares`) — at VSP-1802 time no V2
   aggregate route existed; `/folders/{id}/children` cannot serve it because the root
   spans many foreign archives with no single parent folder. *(Update 2026-08-17: the
@@ -153,7 +157,7 @@ this path is new information worth sharing with backend.
   records half is **PER-10801**. The backend would rather **not** add `folderLinkId`/
   `archiveNbr` to received-shares. Android's answer (Slack reply sent 2026-09-28): they are only needed while the V1
   fallback and the V1 writes on shared items (leave share, copy/move) remain; once those
-  have V2 versions, `folderId`/`recordId` are enough. The link resolver (PER-10800) maps
+  have V2 versions, `folderId`/`recordId` are enough. The link resolver (PER-10942, was PER-10800) maps
   the other way and does not cover this.)*
   Back-to-root and root
   pull-to-refresh re-enter V1 by construction (`onRootSharesNeeded` →
@@ -179,12 +183,12 @@ this path is new information worth sharing with backend.
   **shares root listing stays V1** (`POST share/getShares` — no V2 route exists on either
   platform; iOS's proposed `GET /v2/shares?direction=…` was never built).
 - **Shares-territory access map on V2** *(corrected 2026-08-14, VSP-1802 — the ✗ was
-  inferred from iOS #576's PATCH, a write; reads authorize differently)*: own-archive
+  inferred from a PATCH, a write; reads authorize differently)*: own-archive
   content ✓ bearer-only V2 · public foreign content ✓ bearer-only V2 · share-membership
   foreign content **✓ for READS** (stela's hydration SQL checks the caller's `access`
-  rows, descendants included; see the VSP-1802 section) · foreign **writes** ✗ today
-  (strict auth, rejected — keep them V1/own-archive-gated; the backend confirmed
-  2026-08-17 this is a bug and share-permitted writes are intended to succeed, gap 7).
+  rows, descendants included; see the VSP-1802 section) · foreign **writes**: a record
+  PATCH with an Editor share answers **200** (staging, 2026-11-18, gap 7); the Android
+  gate still keeps them V1/own-archive-gated, and other foreign writes are unchecked.
   Shared By Me is the first bucket
   **by construction**: `SharesViewModel.requestShares` splits by-me/with-me on
   `currentArchiveId == archive.archiveId` against the SESSION archive, so by-me items —
@@ -208,7 +212,7 @@ this path is new information worth sharing with backend.
   holds, the field is on the wire)*. The `isSharedByMe` bundle discriminator
   (the with-me page always carries `SHARED_WITH_ME_ITEM_LIST_KEY`, the by-me page never
   does) now selects the gate variant and role source instead of locking with-me out.
-- **401 semantics, verified structurally:** Android cannot repeat iOS's #576 logout bug.
+- **401 semantics, verified structurally:** a V2 401 cannot log the user out.
   `UnauthorizedInterceptor` fires only on URLs containing `BASE_API_URL` (the V1 host);
   the Stela base is a different host, so a V2 401 surfaces as `onFailed` → V1 failsafe,
   never a session-expiry logout. A genuinely expired session then fails on the V1
@@ -429,7 +433,7 @@ merged iOS code ignores it and discriminates by id presence; Android does the sa
 | `recordId`, `folderId`, `archiveId`, `parentFolderId`, `parentFolderLinkId`, `folderLinkId` | **Numeric strings** (e.g. `"12345"`). Convert to Int at the mapper boundary only, with a `-1` sentinel for missing/non-numeric (`ItemMapper.toRecordV2`). The contract sheet's claim that `folderLinkId` is an integer is wrong — the wire sends strings. |
 | `archiveNumber` | Non-numeric string (e.g. `"0001-test"`) — **never** int-convert. Also available nested as `archive.archiveNumber`. |
 | `displayName` | Same as V1. |
-| `displayDate` / `displayTimestamp` | Split by kind: **records → `displayDate`**, **folders → `displayTimestamp`** (ISO-8601). Normalize with the existing `replace("T", " ")`. `fileCreatedAt`, `createdAt`, `updatedAt` also present. |
+| `displayDate` / `displayTimestamp` | Split by kind: **records → `displayDate`**, **folders → `displayTimestamp`** (ISO-8601). V2 sends them as `…T13:10:00.000Z` (live 2026-10-14); `toV1Timestamp()` normalizes them to `yyyy-MM-dd HH:mm:ss`. `fileCreatedAt`, `createdAt`, `updatedAt` also present. Both are the legacy `displaydt` column; the EDTF `displayTime` (both kinds) is shown first when set — see "Display date/time". |
 | `type` | **Records keep dotted legacy forms** (`type.record.image`); **folders answer new short forms** (`private`; section roots are `private-root`/`public-root`/`app-root` — live-verified 2026-08-20, the earlier `root.private` example here was wrong). Android normalizes folders back to `type.folder.<short>` in the mapper so downstream consumers see V1-shaped values. Confirmed intentional server-side (`prettifyFolderType` in stela). |
 | `status` | Same split: records dotted (`status.generic.ok`), folders short (`ok`, `copying`, `moving`). `copying`/`moving` → item non-tappable (`isProcessing`). There is **no `thumbStatus`** — a file with no thumbnails yet is treated as still processing (same derivation as the shares screen's `Record(ItemVO)`). |
 | `parentFolder { id, folderLinkId }` | **Folders nest** parent info here; **records send it flat** (`parentFolderId`/`parentFolderLinkId`). Resolve flat-then-nested. Added in stela PR #773. |
@@ -837,7 +841,15 @@ access copy; their folder-publish copies 96736–96739 do not. A single file pub
 the V2 copy (96740) gets its PDF access copy ~2 min later. Effect: DOCX/XLSX in a published
 folder have no `pdfPreviewURL`, so the viewer shows the failure card; PDFs and images open
 from their original. Backend-only — the client needs no change once the access copies exist.
-Reported to backend on Slack 2026-10-09; backend fix pending.
+Reported to backend on Slack 2026-10-09. In the 2026-10-15 meeting Cecilia said it may happen only on staging.
+**Production works (Slack, 2026-10-19):** Robert published a folder from Web on production (7 types incl. DOCX/XLSX/GIF/TIFF); every copy had its own access copy within ~70 s (copies 2307652–2307658). Sergiu reported the mobile folder publish on production also worked that day. Earlier production checks fell inside the Archivematica pause for the DB upgrade (from 2026-10-15 ~00:52 CDT until 2026-10-16 afternoon), which held back access copies even for originals.
+**Staging (Slack, 2026-10-26):** Cecilia reproduced it on staging but then saw it working, after an Archivematica deploy; she asked Android to try again.
+**Staging re-test 2026-10-29 (Android, emulator): still broken.** Folder publish at 13:10 UTC (folder
+53855 → published 54097): copies 97822–97826 (GIF, AVI, OGV, MP4, TIFF) still had only
+`file.format.original`, `accessCopyStatus: processing`, after 22 min; their originals 97486–97490 have
+access copies. A second publish at 13:12 UTC (folder 54095, a DOCX + an XLSX → published 54098) stayed
+**empty** for 20 min: no children were copied at all (new symptom). The same two files copied through
+V2 (`POST /v2/records/{id}/copies`, records 97820/97821) got access copies in ~2.5 min.
 
 **Client fallback (VSP-1868, 2026-10-19):** QA on staging found 17 of 27 types failing in a
 published folder (office/email, GIF/TIFF, AVI/OGV). When the viewer can't show a record, the
@@ -882,7 +894,7 @@ a 401), Editor+ on the record (403 otherwise), `Content-Type: application/json` 
 |---|---|---|
 | `displayName` | string, min 1, **not nullable** (`""`/`null` → 400) | rename, File Info name, bulk names; a blank name → not eligible → V1 |
 | `description` | string or `null`; **`""` → 400** (Joi) | File Info, bulk description; a blank description is sent as `null` (clears) |
-| `displayTime` | EDTF Level 2 (`@edtf-ts/core`) or `null` | **never sent** — see "stays V1" |
+| `displayTime` | EDTF Level 2 (`@edtf-ts/core`) or `null` | File Info date, bulk date/time — EDTF Level 0 only; see "Display date/time" |
 | `location` | object `{ name, sublocation, city, state, postalCode, country, latitude, longitude, altitudeMeters, precision, timezone }`, ≥ 1 key; `oxor` with `locationId` | File Info location, bulk location — iOS `toLocationInputPayload` key for key: `name ← displayName`, `sublocation ← "streetNumber streetName"`, `city ← locality`, `state ← adminOneName`, `country ← country`, `latitude`/`longitude` as numbers; empty values omitted |
 | `locationId` | integer or `null` (deprecated in the docs, still accepted) | never sent (iOS pins this) |
 
@@ -901,9 +913,9 @@ e.g. `postalCode`, or `name`/`country` when the geocoder returns none; `sublocat
 split back into the legacy `streetnumber`/`streetname` columns and `city` is copied to
 `locality`). `location.timezone` also writes `record.timezone`. The deprecated `locationId`
 path only sets `record.locnid` — exactly what V1 `record/update` does with `LocnVO.locnId`.
-Decision 2026-09-23 (Flavia): send the `location` object for iOS parity; **open question for
-the staging probe:** whether `locn` rows are shared between records (V1 PHP not inspectable) —
-if moving one record moves another, switch to `locationId`. iOS carries the same exposure.
+Decision 2026-09-23 (Flavia): send the `location` object for iOS parity. The row-sharing
+question is answered from the stela source in "Location — read + write": a V2 copy shares the
+original's row; decision 2026-10-14 keeps the `location` object and reports it to backend.
 `LocnVO` gained `displayName` and `country` (both on the V1 `locn/geomapLatLong` wire — iOS
 decodes them) to fill `name`/`country`.
 
@@ -911,8 +923,8 @@ decodes them) to fill `name`/`country`.
 `StelaAuthState.isV2WriteEnabled && recordId > 0 && archiveId == prefsHelper.getCurrentArchiveId()`
 (the **session's** selected archive, never the viewed one — iOS `isInSessionArchive` reads
 `session.selectedArchive`), plus `type == FILE` for `Record` callers. Foreign records (Shared
-With Me, other archives) stay V1: a bearer-only PATCH on a share-membership record answers
-**401** today (gap 7 — iOS #576's reproducer; backend agreed it should be 403 or succeed).
+With Me, other archives) stay V1 by the gate. The backend no longer forces this: a bearer-only
+PATCH on a record in an Editor-shared folder answers **200** (staging, 2026-11-18, gap 7).
 Batches (bulk names / description / location) ride V2 only when **every** record passes,
 otherwise the whole batch runs V1 unchanged — **platform difference:** iOS's three batch flows
 check only `recordId > 0 && !folder` (no archive check), a gap not copied. `isV2WriteEnabled`
@@ -928,6 +940,10 @@ the opposite of the copy write, where a retry would duplicate. A V2 401 cannot l
 does set `isBearerRejected`, which is correct once the gate keeps foreign records away (a 401
 then means a dead token). iOS: a PATCH 401 *does* post their session-expiry notification
 (`ignoreErrors = false` on writes) — their safety comes from the gate alone.
+**Dates and location retry on V1 too** (Flavia, 2026-10-16, reversing the 2026-10-13/14 no-retry
+decision): every write keeps the failsafe. Known side effect for dates: the V1 retry writes the
+legacy `displayDT`, so on a record that already has a `displayTime` the screen keeps showing the
+old `displayTime` after a retried save.
 
 **Post-edit refresh — unchanged from V1.** Listings refetch (`refreshCurrentFolder` / onResume,
 already V2-gated); File Info and the bulk screens mutate the local `FileData` / `Record`. No
@@ -936,23 +952,20 @@ extra GET (iOS re-reads the record after a details-screen PATCH; Android's V1 ne
 **Which edits carry which fields (Android):** `updateRecords` (File Info and bulk description)
 takes a `Set<IFileRepository.RecordField>` (`NAME`, `DESCRIPTION`, `DATE`) from the caller so the
 V2 body carries only the edited fields — `FileInfoViewModel.saveChanges` computes the changed set
-from its existing three comparisons, bulk description passes `{DESCRIPTION}`; `DATE` in the set →
-V1 directly. Bulk names call the intent-named `renameRecords`; bulk date/time keeps calling the
-untouched V1 `updateMultipleRecords`. The single rename and the two location methods are
+from its existing three comparisons, bulk description passes `{DESCRIPTION}`; `DATE` in the set adds
+`displayTime` to the same PATCH. Bulk names call the intent-named
+`renameRecords`; bulk date/time calls `updateRecordDates` (same gate, `{displayTime}` per record,
+V1 `updateMultipleRecords` for ineligible batches and as the failsafe). The single rename and the two location methods are
 single-intent and gate internally. The `location` body is built by
 `LocnVO.toLocationInputJson()` in `ItemMapper`, next to its inverse `LocationDTO.toLocnVO()`.
 
 **Stays V1 (listed):**
-- **Display date/time** (File Info date pick, bulk date/time): V1 writes the legacy `displayDT`
-  timestamp; the PATCH exposes only EDTF `displayTime` — a different column that the app's
-  listing/detail reads (`displayDate`) do not reflect. iOS identical (in-code comment: "the
-  PATCH exposes only the EDTF column, not the timestamp the Date row shows"). Belongs to the
-  EDTF entry tickets (VSP-1765). *Known pre-existing quirk, untouched: File Info sends an
-  unpadded `yyyy-M-d` (`docs/edtf-investigation.md` §3).*
+- **Display date/time** moved to V2 in VSP-1726 — see "Display date/time". Only date edits on
+  records the gate rejects (foreign records, flag off, rejected bearer) still write V1 `displayDT`.
 - **Folder rename** — `PATCH /v2/folders/{id}` has no `displayName` (see gap 4 / the status
   board); the rename dialog's folder branch is byte-identical to before.
-- **Foreign records** by the gate (Shared With Me content, other archives) — revisit when the
-  gap-7 fix ships (backend intends share-permitted writes to succeed).
+- **Foreign records** by the gate (Shared With Me content, other archives) — opening the gate
+  is a possible follow-up: share-permitted PATCHes succeed on staging since 2026-11-18 (gap 7).
 - **Tags** (`tag/post`, `tag/DeleteTagLink`) — no V2 per-record tag route on either platform.
 
 **Gate edge case to verify on staging (plan §4 pre-check):** on the Shares root listing a
@@ -961,6 +974,182 @@ counterpart** (VSP-1803 lesson); if `ItemVO.archiveId` behaves the same, by-me r
 the gate and silently run V1 (safe), and with-me root rows must never pass it (a PATCH there
 would 401 → V1 failsafe, but trip `isBearerRejected`). Records inside folders come from the
 children read and carry the owning archive.
+
+## Display date/time — `displayTime` read + write (VSP-1726, source-verified 2026-10-13)
+
+Stage 0 of the EDTF work: data layer only, no UI change, no EDTF library. Sources: stela `main`
+(`record/validators.ts`, `folder/validators.ts`, `update_record.sql`, `update_folder.sql`,
+`get_records.sql`, `get_folders.sql`), web-app `main` @ `9e5cc00d` (`record.repo.ts`,
+`folder.repo.ts`, `edit.service.ts`, `sidebar.component.ts`), iOS `Development` @ `c75a679d`.
+
+**Wire.** `displayTime` is the raw EDTF column on records and folders (GET and PATCH), stored
+verbatim, validated at Level ≤ 2, `null` clears, `""` → 400. It is **a separate column from the
+legacy `displaydt`** that GET returns as `displayDate` (records) / `displayTimestamp` (folders); a
+`displayTime` PATCH leaves `displaydt` unchanged (folder source; records to confirm live). The
+time zone is `location.timezone` (free text, stored on `record.timezone` / `folder.timezone`);
+sending it on an item with no `locn` row makes stela insert a row (empty again after `timezone: null`).
+The zone lives on the record, not in the `locn` row: it survives `{"locationId": null}` and a
+re-linked row, and `{"location":{"timezone":…}}` on a linked row keeps its other fields (live 2026-11-09).
+
+**Web parity.** Web PATCHes only `{displayTime}` (no time zone), writes times as
+`THH:MM:SS±HH:MM` with the device offset (never `Z`, never offset-less), and reads `displayTime`
+first with a `displayDT` fallback. iOS Stage 1 (`feature/VSP-1725-iOS-EDTF`, PRs #607–#610) writes
+`displayTime` + `location.timezone` through V2 and shows the time as written plus the zone's name;
+Android follows it since VSP-1826.
+
+**Read (Android).** `ItemDTO.displayTime` → `Record` / `RecordVO` / `FileData.displayTime`;
+`ItemDTO.location.timezone` → `.timezone` on the same models (the children listing carries it too, so
+the item menu needs no extra GET).
+`DisplayDated.shownDate` (implemented by `Record` and `FileData`) = `displayTime.edtfToDisplayDate()`
+?: `shownLegacyDate.utcToLocalDateTime()`, used by the list row, File Info, bulk Date/Time label, rename-by-date, local date sort and the
+`toDisplayDate()` headers ("Oct. 23, 1985", "Oct. 1985" or "1985"). `displayDate` stays the **legacy UTC** value on purpose: V1 bodies (bulk
+location, rename fallback, delete/move/copy) re-send it as `displayDT`. Legacy values are UTC on
+both APIs (live 2026-10-20: V1 `displayDT` `2023-03-30T14:08:00` = V2 `displayDate`
+`2023-03-30T14:08:00.000Z`), so they are converted to device local time only when shown.
+
+| `displayTime` | Shown |
+|---|---|
+| `1985` / `1985-10` / `1985-10-23` | as is |
+| `1985-10-23T17:00:00`, `…+03:00` (optional fraction) | `1985-10-23 17:00:00` — the clock as written, offset ignored (iOS, VSP-1826) |
+| `…Z`, `….000Z` | a UTC moment, converted to device local time (`1985-10-23T23:30:00.000Z` → `1985-10-24 01:30:00` in Bucharest) |
+| anything else (qualifiers, `X`, ranges, `..`, seasons, invalid dates) | the raw string |
+
+`edtfToDisplayDate()` decodes through `EdtfConverter.decodeLevel0` (VSP-1765); `decodeWrittenTime`
+gives the clock and the written offset to the sheet and the Info row (`Z` vs offset: `isUtcTime()`). `shownLegacyDate` is
+`displayDate` unless the server switch **`edtf-date`** is on (`GET /api/v2/feature-flags`, public,
+`{"items":[{"name":…}]}`; read once per process on the first foreground, last answer kept in prefs —
+`ServerFeatureFlags`). On, no screen falls back to the legacy date (Web and iOS #607 parity). Off on
+staging and production (live 2026-11-04).
+
+**File Info Date row (VSP-1764).** `shownDate.toInfoRowDate()` re-formats that value: `1985` as is,
+`October 1985`, `October 23, 1985`, `October 23, 1985 • 5:00 PM` (minutes always shown, also in lists);
+anything else stays raw. Approximate and uncertain dates read `c. 1985`, `1985 ?`, `c. 1985 ?` on each
+value, also on each side of a From/To range (VSP-1905); the Date label carries no words. After a time comes `shownZone` (VSP-1826, iOS `timeSuffix`): the record
+zone's English short name when it is letters (`10:30 AM EDT`), else the offset in tz style (`+03`,
+`+0530`); with no zone, the offset the string carries (`12:02 PM +02`); nothing for a `Z` time
+without a zone.
+
+**Write (Android, VSP-1765).** One sheet (`EditDateTimeFragment`) for the Info tab (pick-only, saved
+through `updateRecords`), the item menu and bulk Edit Metadata (saved by the sheet through
+`updateRecordDates`). Typed fields (`DateTimeEntry`) → `EdtfConverter.encode`: `1985`, `1985-10`,
+`1985-10-23`, or a time with the **chosen zone's offset at that clock time**
+(`1990-05-12T10:30:00-04:00` for New York; in a repeated hour the stored offset is kept when it fits,
+else the earlier one; a skipped hour moves forward — `ZonedDateTime.ofLocal`), or **no offset without
+a zone** (`1990-05-12T10:30:00`, iOS; VSP-1826 replaced the VSP-1765 device offset). Seconds always
+written; offsets truncated to whole minutes.
+A short year is padded (`85` → `0085`). A time is used only with a full date: with a year or year-month the time fields are greyed out and not sent (Flavia 2026-11-05; iOS sends an invalid `1985T17:00:00`). The V1 value (`displayDate`) is the same wall clock in UTC with
+a missing month/day = 1 and a missing time = midnight (iOS), in the chosen zone (else device zone).
+
+**Time zone (VSP-1826).** The sheet's zone row opens a list of the 418 zone.tab ids
+(`TimeZoneCountryCodes.kt`, generated from tzdata 2026e like iOS; ICU's own list uses old names such
+as `Asia/Calcutta`), grouped by region, sorted by offset at the entered clock then city; search by
+city, country, generic name or offset (`+5`, `GMT-3`, `+0530`); "No time zone" pinned on top. The row
+is disabled until a time is entered, and **hidden** when the save cannot go V2 (`canPatchOnV2`:
+Shared With Me, other archives — V1 has no zone). Opening zone: the record's zone for one item
+(Info tab, item menu); none for several files (no guess from the offset, Flavia 2026-11-09).
+The body adds `"location":{"timezone":"Europe/Paris"}` when a zone goes with a time, and
+`"timezone": null` when the zone the sheet opened with is removed or the date is cleared — but only
+for items that had a zone (`putZone`), so no empty `locn` row is created. A date-only save leaves the
+zone as it is (hidden). Location edits keep the zone (stored on the record).
+**Clear** sends `{"displayTime": null}` and keeps the legacy value, so with `edtf-date` off the upload
+date shows again (as on Web and iOS). Sent only when the date was edited. **Hidden for now**
+(`FeatureFlags.allowsClearingDate = false`, 2026-11-11): no Clear row, and Save is disabled while
+every field is empty, so no path sends `null` until the backend fills `displayTime` for all items.
+The clear code stays for when the flag is turned on. Folder write:
+`updateFolderDisplayTime` (same gate, success = echoed `displayTime`, no V1) — no caller yet.
+
+**V1 failsafe for dates (2026-11-05).** V1 writes only `displayDT`, which no screen shows once an item
+has a `displayTime` or `edtf-date` is on. After a V2 failure, the save retries on V1 only when no
+selected item has a `displayTime` and `edtf-date` is off (`applyEditedDate`, decided before the edit);
+otherwise it reports the error. V1 cannot clear, so a clear never goes to V1 (also for records the
+gate rejects). Name, description and location keep the V1 retry.
+
+**Still V1:** date edits on records the PATCH gate rejects (decision 2026-10-13, same split as
+name/description).
+
+**Shares top level shows the legacy date (live-verified 2026-10-14).** Both Shares tabs build their
+top-level rows from V1 `share/getShares` (`Record(ItemVO, ArchiveVO)`). Its `ItemVOs` carry
+`displayDT` and no `displayTime` key at all (V1 serializes its nulls, so the field is not in the V1
+VO). A date written through V2 cannot show there until that listing moves to V2. Rows inside a
+shared folder come from the V2 children listing and do show it.
+
+**Legacy timestamps in V2 lists (live-verified 2026-10-14).** V2 children return `displayDate` /
+`displayTimestamp` as `…T13:10:00.000Z`; the list mappers normalise them to UTC
+`yyyy-MM-dd HH:mm:ss` with `toV1Timestamp()` like record detail, and rows show them in local time.
+
+## Location — read + write (VSP-1864, source-verified 2026-10-14)
+
+Stage 0 of the location work: data layer only, no UI change. Sources: stela `main` @ `0bd9f5d6`
+(`location/validators.ts`, `location/service.ts`, `location/queries/update_location.sql`,
+`record/service.ts`, `record/queries/update_record.sql`, `record/queries/copy_record.sql`,
+`folder/validators.ts`, `folder/queries/update_folder.sql`, `get_records.sql`, `get_folders.sql`),
+web-app `main` @ `9e5cc00d`, iOS `Development` @ `c75a679d`.
+
+**Wire.** `location` input (records and folders): `name, sublocation, city, state, postalCode,
+country` (strings), `latitude, longitude, altitudeMeters`, `precision`, `timezone` (string or
+null); ≥ 1 key, unknown keys → 400, only `timezone` nullable, `""` → 400. Partial bodies merge
+(`COALESCE` per column); no row → a new one is inserted, otherwise the linked row is updated in
+place. GET (both kinds) returns `id, name, sublocation, city, state, postalCode, country,
+latitude, longitude, altitudeMeters, precision, streetNumber, streetName, locality, county,
+countryCode, displayName, timezone`; with no location every field is null (`id: null`).
+**Clear:** records only, `{"locationId": null}` (sets `locnid = NULL`; the row is orphaned).
+Folders have no `locationId` key and `locnid = COALESCE(:locationId, locnid)`, so a folder's
+location cannot be cleared.
+
+**Other clients.** Web writes location through V1 (`locn/geomapLatLong` → `locn/post` →
+`record/update` / `folder/update`) and reads V2. iOS writes records through V2 with a V1
+fallback, has no folder location and no clear. Both reverse-geocode through V1
+`locn/geomapLatLong` — **stela has no V2 geocoding route**, so Android keeps it too (the profile
+and milestone pickers share it; it is a lookup, not a save).
+
+**Android.**
+- **Read:** `LocationDTO.toLocnVO()` reads the legacy columns, which stela fills on every V2
+  write (`sublocation` → street number + name, `city` → `locality`); `locality` falls back to
+  `city` when empty. Web fills `city` and leaves `locality` null (live 2026-10-20, record 96770:
+  `city "Cluj-Napoca"`, `locality null`, `countryCode null`), which is why a Web-set city was
+  missing before the fallback. V1 reads (`record/get`, used when Search opens a record) send it
+  in `LocnVO.city` too, so `LocnVO` decodes `city` and the address uses it when `locality` is
+  empty (live 2026-10-20). Coordinates only → empty address with a map pin; address only → no
+  pin; partial address → the parts present; all-null → row hidden. Folders: `ItemDTO.location`
+  is decoded by the children listing and `GET /v2/folders`; no `Record` field until a Stage 3
+  screen needs one.
+- **Write:** File Info and bulk location send two PATCHes per record: `{"locationId": null}`, then
+  `{location}` (`toLocationInputJson()`), with the V1 `record/update` failsafe (decision
+  2026-10-16). Unlinking first makes stela insert a new row, so fields of the old location don't
+  survive the merge and a copy sharing the row keeps its own location (gaps a and b below).
+  Live 2026-10-20, record 96770: row 2616 (Cluj-Napoca) → new row 2622 with only the new
+  coordinates. Records the gate rejects keep V1.
+  Record addresses use `LocnVO.getRecordAddress()`: the country name, with the code only as a
+  fallback (Web parity; V2 writes store no code, V1 writes do), so the text after a save matches
+  a reload on both paths. Profile and milestones keep `getUIAddress()` (code first).
+- **Plumbing, no caller until Stage 3:** `IFileRepository.updateFolderLocation` (`PATCH
+  /v2/folders/{id}` `{location}`, same gate, success = `data.location.id` present, no V1) and
+  `clearRecordLocation` (`{"locationId": null}`, same gate, no V1). Both folder writes share
+  `patchFolder` with `updateFolderDisplayTime`. No V1 failsafe: `FolderVO` has no location field.
+
+**Backend gaps (source-read; a and b live-verified on staging 2026-10-15):** copy of record 96730
+→ 97173 pointed at the same row 2584; a coordinates-only PATCH on the copy moved the original too
+and kept the old city and state. Reported to backend on Slack 2026-10-15; filed by Cecilia as **PER-10864** "[stela] Location API bugs"
+(2026-10-26, epic PER-10417, Open). Android works around a and b for record writes since 2026-10-20 (unlink first, see Write above);
+folders can't be unlinked, and other clients are still affected.
+
+**Status 2026-11-18:** the backend fixed a and b — **PER-10879** and **PER-10880**, Done, release
+`prod-2026-11-12` (Cecilia and Dan, Slack 2026-11-13): a copy gets its own location, and single
+location fields can be cleared. c is **PER-10881**, in code review. PER-10864 was closed
+2026-11-03 and split into these three.
+**Live-verified on staging 2026-11-18 (Android session token):** a new copy of record 96730
+(98754) got its own row (2669, original 2584). A coordinates-only PATCH on the old copy 97173,
+which still shared row 2584, moved it to a new row (2670) and left the original unchanged;
+omitted keys still keep their value (the city stayed). `{"location":{"city":null}}` on 98754
+answered 200 and cleared `city` and `locality` in place (row 2669), the other fields kept.
+So a field is cleared with an explicit `null`. Android still unlinks first; that is no longer
+needed for a or b, and dropping it is a possible follow-up.
+- **a. Shared rows.** A V2 copy reuses the original's `locnid` (`copy_record.sql:142,208`), and a
+  location PATCH updates that row in place, so editing a copy's location also moves the
+  original's. Stela commit `3d6f6b97` notes the 1:1 schema (#746) is still pending. Likely on iOS too (same PATCH, not tested).
+- **b. No field clear.** The merge keeps omitted keys and rejects `""`/`null`, so picking a new
+  place without a street keeps the old street.
+- **c. No folder clear** (above).
 
 ## Impact summary (updated 2026-07-31)
 
@@ -977,7 +1166,7 @@ on V1.
 ## Known backend gaps (as of 2026-07-23)
 
 Backend tickets (filed by Cecilia 2026-09-25, all in epic **PER-10752**, most planned for the
-start of next quarter): PER-10798 (gap 8), PER-10799 (gap 7), PER-10800 (gap 5), PER-10801
+start of next quarter): PER-10798 (gap 8), PER-10799 (gap 7), PER-10800 (gap 5; closed 2026-11-25, work moved to PER-10942), PER-10801
 (shared-by-me records, Shares root), PER-10802 (docs, spec-vs-reality table), PER-10803
 (pagination).
 
@@ -1049,7 +1238,11 @@ start of next quarter): PER-10798 (gap 8), PER-10799 (gap 7), PER-10800 (gap 5),
    picture (also record `archiveNbr → recordId`, share `token → shareLinkId`, and
    `archiveNbr →` public root `folderId`) and the ranked backend asks covering all four.
    **Filed as PER-10800 (2026-09-25):** a discussion ticket — a resolver, or a product
-   decision to break old links. Start of next quarter, may slip.
+   decision to break old links. **Closed 2026-11-25 — the backend chose the resolver:
+   PER-10942 "[stela] Create getId endpoint"** (open). It takes a `folder_linkId` or an
+   `archiveNbr` and returns `{ itemType: record | folder, itemId }`. As written it covers
+   the folder and record lookups; the share `token → shareLinkId` lookup and the
+   public root by `archiveNbr` are not mentioned.
 6. **No V2 search endpoint** *(confirmed during VSP-1806, 2026-08-11)*. The search query
    itself stays on V1 `POST search/folderAndRecord` (hard-capped at 10 results, no
    pagination) — neither the stela docs nor the merged iOS code have any V2 search
@@ -1068,21 +1261,23 @@ start of next quarter): PER-10798 (gap 8), PER-10799 (gap 7), PER-10800 (gap 5),
    the code is already in place behind
    `FeatureFlags.treatStelaUnauthorizedAsSessionExpiry` (**default OFF in every
    build**, added 2026-08-13). **It must stay OFF until the backend reserves 401 for
-   invalid/expired tokens and returns 403 for permission denials.** Known
-   counterexample under today's semantics — iOS PR #576's reproducer: a bearer-only
-   `PATCH /api/v2/records/{id}` on a shared-with-me (foreign-archive) record answers
-   **401**, not 403, for what is a permission/credential-shape problem; enabling the
-   switch now would log users out on exactly the failures the failsafe exists to
-   absorb (iOS's #576 bug, reintroduced on Android). **Ask:** confirm or change the
+   invalid/expired tokens and returns 403 for permission denials.** The example
+   given to the backend was a bearer-only `PATCH /api/v2/records/{id}` on a
+   shared-with-me (foreign-archive) record answering **401**. That 401 was never
+   reproduced on Android (see the retest below). **Ask:** confirm or change the
    401/403 split across `/api/v2/*`; then the rollout is one boolean flip.
    **Backend answer (Slack, 2026-08-17, Liam): confirmed.** The intent is 401
-   strictly for invalid tokens; the shared-record PATCH answering 401 is acknowledged
-   as a bug — it should be **403**, or **no error at all when the share grants
-   sufficient permissions** (which also means shared-record writes over bearer V2 are
-   *intended* to work; revisit the write gates when the fix ships). The switch stays
-   OFF until the fix lands and is re-verified on staging (re-run the #576 reproducer);
-   then the rollout is the one boolean flip. Fallback options below are moot unless
-   the fix stalls: a token-refresh `Authenticator`
+   strictly for invalid tokens; a shared-record PATCH should answer **403**, or
+   **no error at all when the share grants sufficient permissions** (so
+   shared-record writes over bearer V2 are *intended* to work).
+   **Retest (staging, 2026-11-18, Android session token):** bearer-only
+   `PATCH /api/v2/records/71998` with `{"displayName": <current name>}` answers
+   **200** — the record is in archive 2137, inside a folder shared with archive 2245
+   as Editor. The backend reports 403 for a Viewer share and 200 for Editor
+   (PER-10799 comment, 2026-11-13); the Viewer case is not checked from Android.
+   The switch stays OFF until PER-10799 closes (it also covers the other endpoints)
+   and gap 8 (PER-10798) ships. Fallback options below are moot unless
+   that stalls: a token-refresh `Authenticator`
    (needs `/v2/idpuser/*` refresh support — unverified) or per-call exemption tags
    (iOS's `ignoreErrors` shape). Not urgent while any regularly-hit call is still V1
    (login, `getShares`, root discovery all are) — but a hard prerequisite for the V1
@@ -1103,7 +1298,7 @@ start of next quarter): PER-10798 (gap 8), PER-10799 (gap 7), PER-10800 (gap 5),
    `UnauthorizedInterceptor` on any Stela 401 whose request carried a bearer, cleared when a
    root load's `/v2/archives` answers 2xx; every flag-gated V2 read runs V1 while set.
    Best-effort: a screen reached before any authenticated Stela call still trusts an empty
-   answer, and a gap-7 permission 401 also trips it. **V1 masks the problem until the V1
+   answer, and any other Stela 401 on a bearer request also trips it. **V1 masks the problem until the V1
    sunset.**
    **Backend answer (Slack, 2026-09-18, Cecilia + Liam):** the anonymous 200 is intended (one
    route serves public and private content). Agreed split: missing bearer → public view,
@@ -1122,6 +1317,13 @@ The four stela-docs items from the backend-asks artifact are filed as **PER-1080
 record-miss item a possible duplicate of PER-10798. Answered in Slack 2026-09-28 — it is not: a missing record answers
 `200 {}` even with a valid token.
 
+The `/children` authorization item: Liam asked (Slack, 2026-11-25) in what situation children
+are left out of a 200. Answered 2026-11-26: a partial list with a valid token was **never
+seen**. The statement comes from reading the children query, which filters items per caller,
+so missing access gives a 200 without those items, not a 401 or 403. The only live case is
+the invalid-token one (gap 8, PER-10798): `200` with an empty list. For the docs it is enough
+to say that `/children` returns no error for missing access, only the items the caller may see.
+
 | Doc/ticket claim | Reality |
 |---|---|
 | `itemType` discriminator | Present on staging (2026-07-23), but unused — both platforms discriminate by `recordId`/`folderId` presence (iOS models predate it) |
@@ -1135,7 +1337,7 @@ record-miss item a possible duplicate of PER-10798. Answered in Slack 2026-09-28
 | iOS artifacts: foreign public browsing "confirmed solvable, not yet wired" | Superseded — **PR #576** (merged 2026-07-29) wired it (drill-in V2, root stays V1 `getPublicRoot`) |
 | iOS artifacts + old gap 1: "V2 children carry no per-child caller `accessRole`" | Was true when written — the field was delivered 2026-08-13 by PER-10716 (stela PR #835). Android decodes it since VSP-1802; iOS derives child roles by inheritance |
 | PER-10716 folders-page test: `accessRole` = short `"viewer"` | Resolved 2026-08-20: stela **main** now emits the short form for the caller-level `accessRole` on folder/record/children responses (`resolveAccessRole` returns `ArchiveMembershipRole` — source-verified), but **staging still sends dotted** (live capture 2026-08-20) — the deploy is pending. Web adapted ahead of it (web-app PR #1139). Android is safe both ways: `fromStelaBackendValue`'s dot-tolerance parses both forms, and **released** Android builds don't decode the field at all (master's ItemDTO/RecordResponse/FolderResponse have no caller accessRole; Moshi drops unknown keys). `pendingShares[].accessRole` and `shares[].accessRole` are raw DB passthrough (dotted) — NOT routed through `resolveAccessRole`, so they don't change with this deploy; their parsers clamp unknowns to VIEWER anyway |
-| Access map: "share-membership foreign content ✗ on V2" | Wrong for READS — inferred from #576's PATCH (a write). Reads authorize via the `access` table, descendants included; corrected 2026-08-14 |
+| Access map: "share-membership foreign content ✗ on V2" | Wrong for READS — inferred from a PATCH (a write). Reads authorize via the `access` table, descendants included; corrected 2026-08-14 |
 | VSP-1788 ticket: "the call to change archives should return the rootFolderId" | It does not — live staging capture 2026-08-19 shows no root identity anywhere in the `archive/change` response; the source is `GET /v2/archives` `items[].rootFolderId` |
 | Field-notes short-form example `root.private` for section roots | Wrong — live staging (2026-08-20) sends `private-root`/`public-root`/`app-root`, matching iOS's `FileType.fromV2` spellings. Android matches `type.folder.private-root` post-normalization (underscore tolerated), display name as safety net |
 | Docs: `GET /folders` has no query parameters | `folderIds[]` required; **`pageSize` required on the plural route** (400 without), `cursor` optional — validators.ts (VSP-1842) |
@@ -1151,7 +1353,7 @@ record-miss item a possible duplicate of PER-10798. Answered in Slack 2026-09-28
 | Docs: record PATCH path param `id: integer`; `locationId` "deprecated" | Code: `recordId`, validated as a string; `locationId` still accepted (`Joi.number().integer()`), `oxor` with `location` (VSP-1841) |
 | Docs: record PATCH `description: string`, `displayName: string` | `description` allows `null` but rejects `""`; `displayName` rejects both `""` and `null` (min 1) — pinned in `update_record.test.ts` |
 | Docs: record PATCH errors 400/403/404/500 | Also 401 (strict bearer route); every body is `{ error: … }` |
-| Status board (pre-VSP-1841): "shared-record PATCH currently 401s … foreign writes may open up" | Still true; the gate keeps Android off that path — re-verify the #576 reproducer when the gap-7 fix ships |
+| Status board (pre-VSP-1841): "shared-record PATCH currently 401s … foreign writes may open up" | Not reproduced on Android — staging answers 200 for an Editor share (2026-11-18, gap 7); the gate still keeps Android off that path |
 | Record `thumbnailUrls` in the stela TS interface | Absent from the interface, present on the wire (SQL alias) |
 | One timestamp format per response | Record fields `…T00:00:00.000Z`, `files[].createdAt` `…+00:00` |
 | iOS preview and download pick the same rendition | iOS `DownloadManagerGCD.fileVO` still prefers `file.format.converted` while the preview plays the original; Android's one `FileData` feeds both, so no equivalent |

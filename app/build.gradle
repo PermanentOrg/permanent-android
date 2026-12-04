@@ -18,8 +18,8 @@ android {
         applicationId "org.permanent.PermanentArchive"
         minSdkVersion 26
         targetSdkVersion 36
-        versionCode 159
-        versionName "1.18.2"
+        versionCode 161
+        versionName "1.19.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -174,6 +174,10 @@ dependencies {
 
     //========================================= PDF VIEWER =========================================
     implementation 'com.github.marain87:AndroidPdfViewer:3.2.8'
+    //==============================================================================================
+
+    //========================================= EDTF ===============================================
+    implementation 'io.github.openhistoricalmap:edtf:0.3.1'
     //==============================================================================================
 
     //====================================== TESTING ===============================================

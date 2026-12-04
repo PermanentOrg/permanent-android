@@ -1,11 +1,13 @@
 package org.permanent.permanent.viewmodels
 
+import org.permanent.permanent.ui.toListDate
 import android.app.Application
 import android.util.Log
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.lifecycle.MutableLiveData
 import org.permanent.permanent.R
+import org.permanent.permanent.models.EditedDate
 import org.permanent.permanent.models.Record
 import org.permanent.permanent.models.Tag
 import org.permanent.permanent.network.IResponseListener
@@ -56,10 +58,10 @@ class EditMetadataViewModel(application: Application) : ObservableAndroidViewMod
     }
 
     fun setDateMenuName() {
-        records.firstOrNull()?.fileData?.displayDate?.let { firstDate: String ->
-            var sameDate = records.all { it.fileData?.displayDate == firstDate}
+        records.firstOrNull()?.fileData?.toListDate()?.takeIf { it.isNotEmpty() }?.let { firstDate: String ->
+            var sameDate = records.all { it.fileData?.toListDate() == firstDate}
             if (sameDate) {
-                dateMenuName.value = records.firstOrNull()?.fileData?.displayDate
+                dateMenuName.value = firstDate
             } else {
                 dateMenuName.value = appContext.getString(R.string.various_date_times)
             }
@@ -257,8 +259,13 @@ class EditMetadataViewModel(application: Application) : ObservableAndroidViewMod
         locationMenuName.value = address
     }
 
-    fun onDateChanged(dateString: String) {
-        dateMenuName.value = dateString
+    fun onDateChanged(date: EditedDate) {
+        records.forEach {
+            it.setEditedDate(date)
+            it.fileData?.setEditedDate(date)
+        }
+        dateMenuName.value = appContext.getString(R.string.date_time)
+        setDateMenuName()
     }
 
     fun getIsBusy() = isBusy

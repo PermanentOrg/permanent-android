@@ -159,7 +159,7 @@
     <string name="my_files_sort_criteria_file_type">File Type</string>
     <string name="my_files_no_files_root">Files in your archive appear here first. Click the \"+\" button below to upload files.</string>
     <string name="folder_is_empty">This folder is empty</string>
-    <string name="my_files_quota_exceeded_title">Quota Exceeded</string>
+    <string name="my_files_quota_exceeded_title">Storage Balance Exceeded</string>
     <string name="my_files_quota_exceeded_message">Your archive is full. New uploads are paused.</string>
 
     <string name="shared_by_me_tab_name_">Shared by me</string>
@@ -479,8 +479,9 @@
     <string name="file_info_date">Date</string>
     <string name="file_info_location">Location</string>
     <string name="file_info_tags">Tags</string>
-    <string name="file_info_none">None</string>
-    <string name="file_info_tap_to_set">Tap to set</string>
+    <string name="file_info_add_description">Add description…</string>
+    <string name="file_info_add_date_time">Add date and time…</string>
+    <string name="file_info_add_location">Add location…</string>
     <string name="file_info_tap_to_add">Tap to add</string>
     <string name="file_info_update_success">File info updated successfully.</string>
     <string name="button_add">Add</string>
@@ -759,6 +760,15 @@
     <string name="created">Created</string>
     <string name="last_modified">Last modified</string>
     <string name="uploaded">Uploaded</string>
+    <string name="sequence_no_file_has_date">None of the selected files has an exact \"%1$s\" date. Choose another date value or use Count.</string>
+    <plurals name="sequence_confirmation_renamed">
+        <item quantity="one">Are you sure you want to modify %d file name?</item>
+        <item quantity="other">Are you sure you want to modify %d file names?</item>
+    </plurals>
+    <plurals name="sequence_confirmation_skipped">
+        <item quantity="one">%1$d of %2$d files will keep its name. It has no exact \"%3$s\" date to use in a file name.</item>
+        <item quantity="other">%1$d of %2$d files will keep their names. They have no exact \"%3$s\" date to use in a file name.</item>
+    </plurals>
     <string name="base">Base</string>
     <string name="format">Format</string>
     <string name="date_value">Date Value</string>
@@ -768,12 +778,15 @@
     <string name="add_location">Add Location</string>
     <string name="various_locations">Various locations</string>
     <string name="location_confirmation_title">New location</string>
-    <string name="location_confirmation_substring">Are you sure you want to set a new date &amp; time for the selected items?</string>
+    <string name="location_confirmation_substring">Are you sure you want to set a new location for the selected items?</string>
     <string name="add_date_time">Add date and time</string>
     <string name="add_date">Add date</string>
     <string name="various_date_times">Various dates and times</string>
-    <string name="date_confirmation_title">New Date &amp; Time</string>
-    <string name="date_confirmation_substring">Are you sure you want to set a new date &amp; time for the selected items?</string>
+    <string name="date_confirmation_title">Change date and time</string>
+    <plurals name="date_confirmation_message">
+        <item quantity="one">Are you sure you want to change the date and time of this file?</item>
+        <item quantity="other">Are you sure you want to change the date and time of these %d files?</item>
+    </plurals>
     <string name="set_date_and_time">Set date and time</string>
     <string name="file_names_updated">File names updated successfully</string>
     <string name="text_message">Text message</string>
@@ -825,6 +838,46 @@
     <string name="save">Save</string>
     <string name="download">Download</string>
     <string name="rename">Rename</string>
+    <string name="adjust_date_and_time">Adjust date and time</string>
+    <string name="date_time_pick_a_date">Pick a date</string>
+    <string name="date_time_clear">Clear date and time</string>
+    <string name="date_time_select_time_zone">Select time zone</string>
+    <string name="date_time_zone_title">Time zone</string>
+    <string name="date_time_zone_needs_time">Add a time to choose a zone</string>
+    <string name="date_time_zone_search_hint">Search city, country or offset</string>
+    <string name="date_time_zone_clear_search">Clear search</string>
+    <string name="date_time_no_zone">No time zone</string>
+    <string name="date_time_no_matching_zones">No matching time zones</string>
+    <string name="date_time_format_am">AM</string>
+    <string name="date_time_format_pm">PM</string>
+    <string name="date_time_format_24h">24H</string>
+    <string name="date_time_placeholder_year">YYYY</string>
+    <string name="date_time_placeholder_month">MM</string>
+    <string name="date_time_placeholder_day">DD</string>
+    <string name="date_time_placeholder_hour">hh</string>
+    <string name="date_time_placeholder_minute">mm</string>
+    <string name="date_time_placeholder_second">ss</string>
+    <string name="date_time_error_missing_year">Add a year</string>
+    <string name="date_time_error_missing_month">Add a month</string>
+    <string name="date_time_hint_time_needs_full_date">Add a full date to set a time</string>
+    <string name="date_time_error_missing_hour">Add an hour</string>
+    <string name="date_time_error_hour_range">Use an hour from 1 to 12, or switch to 24H</string>
+    <string name="date_time_approximate">Approximate</string>
+    <string name="date_time_uncertain">Uncertain</string>
+    <string name="date_time_unknown">Unknown</string>
+    <string name="date_time_unknown_date_and_time">Unknown date and time</string>
+    <string name="date_time_range_from">From</string>
+    <string name="date_time_range_to">To</string>
+    <string name="date_time_before">Before %1$s</string>
+    <string name="date_time_after">After %1$s</string>
+    <string name="coming_soon_to_mobile">Coming soon to mobile</string>
+    <string name="complex_date_edit_message">Complex EDTF dates aren\'t available in the app yet. Open this item on the web to edit it.</string>
+    <plurals name="complex_date_bulk_edit_message">
+        <item quantity="one">%1$d of the %2$d selected items has a complex EDTF date set on the web, which the app can\'t change yet. Remove it from the selection and try again or edit it on the web.</item>
+        <item quantity="other">%1$d of the %2$d selected items have complex EDTF dates set on the web, which the app can\'t change yet. Remove them from the selection and try again or edit them on the web.</item>
+    </plurals>
+    <string name="got_it">Got it</string>
+    <string name="view_information">View information</string>
     <string name="move_to_another_folder">Move to another folder</string>
     <string name="copy_to_another_folder">Copy to another folder</string>
     <string name="delete">Delete</string>

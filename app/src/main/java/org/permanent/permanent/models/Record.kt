@@ -10,9 +10,11 @@ import org.permanent.permanent.network.models.ItemVO
 import org.permanent.permanent.network.models.RecordVO
 import org.permanent.permanent.network.models.ShareVO
 import org.permanent.permanent.network.models.Shareby_urlVO
+import org.permanent.permanent.ui.bytesToHumanReadableString
 import org.permanent.permanent.ui.myFiles.SortType
+import org.permanent.permanent.ui.toListDate
 
-open class Record : Parcelable {
+open class Record : Parcelable, DisplayDated {
     var id: Int? = null
     var archiveNr: String? = null
     var archiveId: Int? = null
@@ -22,7 +24,9 @@ open class Record : Parcelable {
     var parentFolderArchiveNr: String? = null
     var parentFolderLinkId: Int? = null
     var displayName: String? = null
-    var displayDate: String? = null
+    override var displayDate: String? = null
+    override var displayTime: String? = null
+    override var timezone: String? = null
     var archiveFullName: String? = null
     var archiveThumbURL200: String? = null
     var showArchiveThumb: Boolean? = null
@@ -42,6 +46,19 @@ open class Record : Parcelable {
     var isProcessing = false
     var displayInShares = false
     var fileData: FileData? = null
+
+    // Folders and files without a size show the date only
+    val sizeAndDate: String
+        get() {
+            val date = toListDate()
+            val shownSize = if (type == RecordType.FILE) bytesToHumanReadableString(size) else ""
+            return listOf(shownSize, date).filter { it.isNotEmpty() }.joinToString(" • ")
+        }
+
+    // Nothing shows under the name: no size or date, no share icons, no archive name.
+    val showsNameOnly: Boolean
+        get() = sizeAndDate.isEmpty() && shares.isNullOrEmpty() &&
+            !(displayInShares && showArchiveThumb == true && archiveFullName != null)
     var localDrawableRes: Int? = null
     var savedSort: SortType? = null
 
@@ -73,6 +90,8 @@ open class Record : Parcelable {
         fileData = parcel.readParcelable(FileData::class.java.classLoader)
         backendType = parcel.readString()
         savedSort = SortType.fromServerValue(parcel.readString())
+        displayTime = parcel.readString()
+        timezone = parcel.readString()
     }
 
     constructor(recordInfo: RecordVO) {
@@ -85,6 +104,8 @@ open class Record : Parcelable {
         parentFolderLinkId = recordInfo.parentFolder_linkId
         displayName = recordInfo.displayName
         displayDate = recordInfo.displayDT?.replace("T", " ")
+        displayTime = recordInfo.displayTime
+        timezone = recordInfo.timezone
         showArchiveThumb = false
         thumbURL200 = recordInfo.thumbURL200
         thumbnail256 = recordInfo.thumbnail256
@@ -257,6 +278,8 @@ open class Record : Parcelable {
         parcel.writeParcelable(fileData, flags)
         parcel.writeString(backendType)
         parcel.writeString(savedSort?.toBackendString())
+        parcel.writeString(displayTime)
+        parcel.writeString(timezone)
     }
 
     override fun describeContents(): Int {

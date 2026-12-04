@@ -36,6 +36,7 @@ import org.permanent.permanent.models.Tags
 import org.permanent.permanent.network.models.AccountVO
 import org.permanent.permanent.network.models.ArchiveSteward
 import org.permanent.permanent.network.models.ArchivesV2Response
+import org.permanent.permanent.network.models.FeatureFlagsResponse
 import org.permanent.permanent.network.models.ChecklistResponse
 import org.permanent.permanent.network.models.CopyRecordV2Request
 import org.permanent.permanent.network.models.FileData
@@ -158,6 +159,8 @@ class NetworkClient(private var okHttpClient: OkHttpClient?, context: Context) {
             .client(okHttpClient).build()
 
         authService = retrofit.create(IAuthService::class.java)
+        // An injected client (tests) brings its own interceptors and has no cookie client.
+        if (!::authServiceWithCookies.isInitialized) authServiceWithCookies = authService
         accountService = retrofit.create(IAccountService::class.java)
         fileService = retrofit.create(IFileService::class.java)
         shareService = retrofit.create(IShareService::class.java)
@@ -865,6 +868,8 @@ class NetworkClient(private var okHttpClient: OkHttpClient?, context: Context) {
         stelaAccountService.getFolderChildrenV2(folderId, pageSize, cursor)
 
     fun getArchivesV2(): Call<ArchivesV2Response> = stelaAccountService.getArchives()
+
+    fun getFeatureFlags(): Call<FeatureFlagsResponse> = stelaAccountService.getFeatureFlags()
 
     fun getRecordV2(recordId: Int): Call<RecordResponse> = stelaAccountService.getRecord(recordId)
 

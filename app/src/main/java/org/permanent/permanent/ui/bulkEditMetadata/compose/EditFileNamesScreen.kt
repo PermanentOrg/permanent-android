@@ -156,6 +156,7 @@ fun EditFileNamesScreen(
                         formatCount = viewModel::formatCount,
                         applyDateChanges = viewModel::applyChanges,
                         applyCountChanges = viewModel::applyChanges,
+                        skippedCount = viewModel::skippedCount,
                         cancel = cancel
                     )
                 }

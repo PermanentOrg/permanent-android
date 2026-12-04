@@ -1,28 +1,31 @@
 package org.permanent.permanent.viewmodels
 
 import android.app.Application
-import android.app.DatePickerDialog
 import android.text.Editable
-import android.widget.DatePicker
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import org.permanent.permanent.CurrentArchivePermissionsManager
 import org.permanent.permanent.R
 import org.permanent.permanent.models.AccessRole
+import org.permanent.permanent.models.DisplayDated
+import org.permanent.permanent.models.EditedDate
+import org.permanent.permanent.models.ZoneChange
+import org.permanent.permanent.models.applyEditedDate
 import org.permanent.permanent.network.IResponseListener
 import org.permanent.permanent.network.models.FileData
 import org.permanent.permanent.repositories.FileRepositoryImpl
 import org.permanent.permanent.repositories.IFileRepository
 import org.permanent.permanent.repositories.IFileRepository.RecordField
+import org.permanent.permanent.ui.fileView.InfoRowDate
 
-class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(application),
-    DatePickerDialog.OnDateSetListener {
+class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(application) {
 
     private val appContext = application.applicationContext
     private lateinit var fileData: FileData
     private val name = MutableLiveData<String>()
     private val description = MutableLiveData<String>()
-    private val date = MutableLiveData<String>()
+    private val infoDate = MutableLiveData<InfoRowDate?>()
+    private var pickedDate: EditedDate? = null
     private val address = MutableLiveData<String>()
     private val onShowDatePickerRequest = SingleLiveEvent<Void?>()
     val onShowLocationSearchRequest = SingleLiveEvent<Void?>()
@@ -31,6 +34,7 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
     private val showMessage = SingleLiveEvent<String>()
     private val showError = SingleLiveEvent<String>()
     private val existsTags = MutableLiveData(false)
+    private val hasCoordinates = MutableLiveData(false)
     private val isEditable = MutableLiveData(false)
     private val isBusy = MutableLiveData(false)
     private var fileRepository: IFileRepository = FileRepositoryImpl(application)
@@ -42,9 +46,10 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
                 || fileData.accessRole == AccessRole.CONTRIBUTOR)
         name.value = fileData.displayName
         description.value = fileData.description
-        date.value = fileData.displayDate
+        refreshDate()
         address.value = fileData.completeAddress
         existsTags.value = !fileData.tags.isNullOrEmpty()
+        hasCoordinates.value = fileData.hasCoordinates
     }
 
     fun onNameTextChanged(text: Editable) {
@@ -55,10 +60,18 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
         description.value = text.toString()
     }
 
-    override fun onDateSet(view: DatePicker?, year: Int, month: Int, day: Int) {
-        date.value = "$year-${month + 1}-$day"
+    fun onDatePicked(value: EditedDate) {
+        pickedDate = value
         saveChanges()
     }
+
+    private fun refreshDate() {
+        infoDate.value = InfoRowDate.from(fileData, appContext)
+    }
+
+    fun savedDate(): DisplayDated = fileData
+
+    fun savesZone(): Boolean = fileRepository.canPatchOnV2(fileData)
 
     fun onDateClick() {
         if (isEditable.value == true)
@@ -82,7 +95,6 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
 
         val nameValue = name.value?.trim()
         val description = description.value?.trim()
-        val date = date.value
 
         if (nameValue.isNullOrEmpty()) {
             showError.value = appContext.getString(R.string.invalid_name_error)
@@ -93,34 +105,45 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
         val changedFields = buildSet {
             if (fileData.displayName != nameValue) add(RecordField.NAME)
             if (fileData.description != description) add(RecordField.DESCRIPTION)
-            if (fileData.displayDate != date) add(RecordField.DATE)
+            if (pickedDate != null) add(RecordField.DATE)
         }
         if (changedFields.isNotEmpty()) {
             fileData.displayName = nameValue
             fileData.description = description
-            fileData.displayDate = date
+            val retryOnV1 = pickedDate?.let { listOf(fileData).applyEditedDate(it) } ?: true
+            val zone = pickedDate?.zone ?: ZoneChange.Keep
+            if (pickedDate != null) refreshDate()
+            pickedDate = null
 
             isBusy.value = true
-            fileRepository.updateRecords(mutableListOf(fileData), changedFields, object : IResponseListener {
+            fileRepository.updateRecords(mutableListOf(fileData), changedFields, retryOnV1 = retryOnV1, zone = zone, listener = object : IResponseListener {
                 override fun onSuccess(message: String?) {
-                    isBusy.value = false
+                    fileData.applyZone(zone)
+                    refreshDate()
                     message?.let { showMessage.value = it }
                     onFileInfoUpdated.value = nameValue
+                    onSaveFinished()
                 }
 
                 override fun onFailed(error: String?) {
-                    isBusy.value = false
                     error?.let { showError.value = it }
+                    onSaveFinished()
                 }
             })
         }
+    }
+
+    // Edits made while the previous save was running are saved now
+    private fun onSaveFinished() {
+        isBusy.value = false
+        saveChanges()
     }
 
     fun getName(): LiveData<String> = name
 
     fun getDescription(): LiveData<String> = description
 
-    fun getDate(): LiveData<String> = date
+    fun getInfoDate(): LiveData<InfoRowDate?> = infoDate
 
     fun getAddress(): LiveData<String> = address
 
@@ -137,6 +160,8 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
     fun getShowMessage(): LiveData<String> = showMessage
 
     fun getExistsTags(): LiveData<Boolean> = existsTags
+
+    fun getHasCoordinates(): LiveData<Boolean> = hasCoordinates
 
     fun getIsEditable(): LiveData<Boolean> = isEditable
 

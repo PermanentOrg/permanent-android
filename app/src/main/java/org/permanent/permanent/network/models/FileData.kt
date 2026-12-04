@@ -4,10 +4,11 @@ import android.os.Parcel
 import android.os.Parcelable
 import org.permanent.permanent.Constants
 import org.permanent.permanent.models.AccessRole
+import org.permanent.permanent.models.DisplayDated
 import org.permanent.permanent.models.FileType
 import org.permanent.permanent.models.Tag
 
-class FileData private constructor() : Parcelable {
+class FileData private constructor() : Parcelable, DisplayDated {
     var recordId: Int = -1
     var folderLinkId: Int = -1
     var archiveId: Int = -1
@@ -16,7 +17,9 @@ class FileData private constructor() : Parcelable {
     var fileName: String? = null
     var displayName: String? = null
     var description: String? = null
-    var displayDate: String? = null
+    override var displayDate: String? = null
+    override var displayTime: String? = null
+    override var timezone: String? = null
     var createdDate: String? = null
     var updatedDate: String? = null
     var derivedDate: String? = null
@@ -27,6 +30,8 @@ class FileData private constructor() : Parcelable {
     var completeAddress: String? = null
     var latitude: Double = -1.0
     var longitude: Double = -1.0
+    val hasCoordinates: Boolean
+        get() = latitude != -1.0 && longitude != -1.0
     var fileURL: String? = null
     var downloadURL: String? = null
     var thumbnail256: String? = null
@@ -79,6 +84,8 @@ class FileData private constructor() : Parcelable {
         displayName = recordVO.displayName
         description = recordVO.description
         displayDate = recordVO.displayDT?.replace("T", " ")
+        displayTime = recordVO.displayTime
+        timezone = recordVO.timezone
         createdDate = recordVO.createdDT?.replace("T", " ")
         updatedDate = recordVO.updatedDT?.replace("T", " ")
         derivedDate = recordVO.derivedDT?.replace("T", " ")
@@ -87,7 +94,7 @@ class FileData private constructor() : Parcelable {
         originalFileName = recordVO.uploadFileName?.substringBefore(".")
         originalFileType = recordVO.uploadFileName?.substringAfter(".")
 
-        completeAddress = recordVO.LocnVO?.getUIAddress()
+        completeAddress = recordVO.LocnVO?.getRecordAddress()
         latitude = recordVO.LocnVO?.latitude ?: -1.0
         longitude = recordVO.LocnVO?.longitude ?: -1.0
 
@@ -149,16 +156,15 @@ class FileData private constructor() : Parcelable {
         width = parcel.readInt()
         height = parcel.readInt()
         tags = parcel.createTypedArrayList(Tag)
+        displayTime = parcel.readString()
         originalUploadName = parcel.readString()
         originalURL = parcel.readString()
         originalContentType = parcel.readString()
+        timezone = parcel.readString()
     }
 
     fun update(locationVO: LocnVO) {
-        val streetName = if (locationVO.streetName == null) "" else locationVO.streetName + ", "
-        val addressValue = (locationVO.streetNumber ?: "") + " " + streetName +
-                locationVO.locality + ", " + locationVO.adminOneName + ", " + locationVO.countryCode
-        completeAddress = if (!addressValue.contains("null")) addressValue else ""
+        completeAddress = locationVO.getRecordAddress()
         latitude = locationVO.latitude ?: -1.0
         longitude = locationVO.longitude ?: -1.0
     }
@@ -192,9 +198,11 @@ class FileData private constructor() : Parcelable {
         parcel.writeInt(width)
         parcel.writeInt(height)
         parcel.writeTypedList(tags)
+        parcel.writeString(displayTime)
         parcel.writeString(originalUploadName)
         parcel.writeString(originalURL)
         parcel.writeString(originalContentType)
+        parcel.writeString(timezone)
     }
 
     fun getTagIds(): ArrayList<String> {
