@@ -4,6 +4,7 @@ import android.app.Application
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.permanent.permanent.R
+import org.permanent.permanent.ServerFeatureFlags
 import org.permanent.permanent.ui.bytesToHumanReadableString
 import org.permanent.permanent.ui.recordMenu.RecordUiModel
 
@@ -51,10 +52,13 @@ class SelectionMenuViewModel(application: Application) : ObservableAndroidViewMo
                 first.createdDate
             }
 
-            // Several items: the files' size, never one item's date
-            files.isNotEmpty() -> totalSizeText
-
-            else -> ""
+            // Several items: the files' size; the first folder's date only while folder dates can't be edited
+            else -> {
+                val sizeText = if (files.isNotEmpty()) totalSizeText else ""
+                val folderDate =
+                    if (ServerFeatureFlags.editsFolderDates) "" else folders.firstOrNull()?.createdDate.orEmpty()
+                listOf(sizeText, folderDate).filter { it.isNotEmpty() }.joinToString(" • ")
+            }
         }
 
         _headerInfo.value = HeaderInfo(
