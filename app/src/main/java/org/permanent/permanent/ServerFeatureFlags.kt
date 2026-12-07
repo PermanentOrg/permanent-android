@@ -13,6 +13,7 @@ import retrofit2.Response
 // cold start reads as the last run did until the new answer lands.
 object ServerFeatureFlags {
     private const val EDTF_DATE = "edtf-date"
+    private const val FOLDER_DATE_EDIT = "folder-date-edit"
 
     @Volatile
     private var enabledNames: Set<String> = emptySet()
@@ -22,6 +23,10 @@ object ServerFeatureFlags {
     // On: screens show displayTime only, never the legacy displayDate (Web parity).
     val showsOnlyEdtfDate: Boolean
         get() = EDTF_DATE in enabledNames
+
+    // Off while the server still changes a folder's date when a file is added to it.
+    val editsFolderDates: Boolean
+        get() = FOLDER_DATE_EDIT in enabledNames
 
     fun load(context: Context) {
         val prefs = PreferencesHelper(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))

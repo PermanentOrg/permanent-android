@@ -163,6 +163,7 @@ interface IFileRepository {
 
     // Bulk date: each record's displayTime (V2) and displayDate (V1) are already set; a null
     // displayTime clears. retryOnV1 = false: a V2 failure is reported instead of re-sent through V1.
+    // A list with a folder saves on V2 only: V1 has no folder date.
     fun updateRecordDates(
         records: MutableList<Record>, zone: ZoneChange, retryOnV1: Boolean, listener: IResponseListener
     )
@@ -172,10 +173,8 @@ interface IFileRepository {
 
     fun canPatchOnV2(fileData: FileData): Boolean
 
-    // A null displayTime clears the date.
-    fun updateFolderDisplayTime(
-        folderId: Int, archiveId: Int?, displayTime: String?, listener: IResponseListener
-    )
+    // canPatchOnV2 for a date save, where folders count too: a folder's date saves from any archive.
+    fun canSaveDatesOnV2(records: List<Record>): Boolean
 
     // Stela cannot clear a folder's location; only records have clearRecordLocation.
     fun updateFolderLocation(folderId: Int, archiveId: Int?, locnVO: LocnVO, listener: IResponseListener)

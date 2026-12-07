@@ -30,6 +30,7 @@ import org.permanent.permanent.models.NavigationFolderIdentifier
 import org.permanent.permanent.models.Record
 import org.permanent.permanent.models.RecordType
 import org.permanent.permanent.models.Upload
+import org.permanent.permanent.models.effectiveAccessRole
 import org.permanent.permanent.network.StelaAuthState
 import org.permanent.permanent.network.IResponseListener
 import org.permanent.permanent.network.models.RecordVO
@@ -161,6 +162,10 @@ class SharedXMeViewModel(application: Application) : SelectionViewModel(applicat
     fun setShowScreenSimplified() {
         showScreenSimplified.value = true
     }
+
+    // Not at the root: its list comes without displayTime.
+    override fun canEditAll(records: List<Record>): Boolean =
+        isRoot.value != true && records.all { it.effectiveAccessRole().isEditAvailable() }
 
     fun setIsSharedByMe(isSharedByMe: Boolean) {
         this.isSharedByMe = isSharedByMe

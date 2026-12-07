@@ -23,7 +23,7 @@ class SelectionMenuViewModel(application: Application) : ObservableAndroidViewMo
     private val _headerInfo = MutableStateFlow<HeaderInfo?>(null)
     val headerInfo: StateFlow<HeaderInfo?> = _headerInfo
 
-    fun initWithSelection(records: List<RecordUiModel>) {
+    fun initWithSelection(records: List<RecordUiModel>, canAdjustDate: Boolean) {
         if (records.isEmpty()) return
 
         val first = records.first()
@@ -38,8 +38,6 @@ class SelectionMenuViewModel(application: Application) : ObservableAndroidViewMo
         val totalFileSize = files.sumOf { it.sizeBytes.coerceAtLeast(0L) }
         val totalSizeText = bytesToHumanReadableString(totalFileSize)
 
-        val firstFolderDate = folders.firstOrNull()?.createdDate ?: ""
-
         val infoText = when {
             // Single selection: 1 file → size + date
             records.size == 1 && !first.isFolder -> {
@@ -53,18 +51,8 @@ class SelectionMenuViewModel(application: Application) : ObservableAndroidViewMo
                 first.createdDate
             }
 
-            // Multiple: only files
-            files.isNotEmpty() && folders.isEmpty() -> totalSizeText
-
-            // Files + folders
-            files.isNotEmpty() && folders.isNotEmpty() -> {
-                if (totalSizeText.isNotEmpty() && firstFolderDate.isNotEmpty())
-                    "$totalSizeText • $firstFolderDate"
-                else totalSizeText.ifEmpty { firstFolderDate }
-            }
-
-            // Only folders
-            files.isEmpty() && folders.isNotEmpty() -> firstFolderDate
+            // Several items: the files' size, never one item's date
+            files.isNotEmpty() -> totalSizeText
 
             else -> ""
         }
@@ -76,14 +64,17 @@ class SelectionMenuViewModel(application: Application) : ObservableAndroidViewMo
             showMultipleShadow = records.size > 1
         )
 
-        _menuItems.value = buildMenuItems(folders.isEmpty())
+        _menuItems.value = buildMenuItems(folders.isEmpty(), canAdjustDate)
     }
 
-    private fun buildMenuItems(includeEditMetadata: Boolean = true): List<RecordMenuItem> {
+    private fun buildMenuItems(includeEditMetadata: Boolean, includeAdjustDate: Boolean): List<RecordMenuItem> {
         val items = mutableListOf<RecordMenuItem>()
 
         if (includeEditMetadata) {
             items += RecordMenuItem.EditMetadata
+        }
+        if (includeAdjustDate) {
+            items += RecordMenuItem.AdjustDateTime
         }
 
         items += listOf(

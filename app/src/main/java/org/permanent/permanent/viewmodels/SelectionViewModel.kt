@@ -6,8 +6,10 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.permanent.permanent.CurrentArchivePermissionsManager
 import org.permanent.permanent.PermanentApplication
 import org.permanent.permanent.R
+import org.permanent.permanent.ServerFeatureFlags
 import org.permanent.permanent.models.Record
 import org.permanent.permanent.models.RecordType
 import org.permanent.permanent.network.IResponseListener
@@ -30,6 +32,7 @@ abstract class SelectionViewModel(application: Application) : RelocationViewMode
     private val expandIslandRequest = SingleLiveEvent<Void?>()
     private val showSelectionOptionsRequest = SingleLiveEvent<List<RecordUiModel>>()
     private val showEditMetadataRequest = SingleLiveEvent<MutableList<Record>>()
+    private val showAdjustDateRequest = SingleLiveEvent<ArrayList<Record>>()
     private val refreshCurrentFolderRequest = SingleLiveEvent<Void?>()
     private val showRecordMenuRequest = SingleLiveEvent<Pair<Record, RecordMenuAnchor?>>()
 
@@ -127,6 +130,10 @@ abstract class SelectionViewModel(application: Application) : RelocationViewMode
                 editMetadataForSelectedRecords()
             }
 
+            ModificationType.ADJUST_DATE -> {
+                adjustDateForSelectedRecords()
+            }
+
             else -> {
                 setRelocationModeForMultipleRecords(type)
             }
@@ -211,12 +218,28 @@ abstract class SelectionViewModel(application: Application) : RelocationViewMode
         }
     }
 
-    private fun editMetadataForSelectedRecords() {
+    // Only for several items with a folder: Edit metadata takes files alone, and one item has its own menu.
+    fun canAdjustDateOfSelection(): Boolean {
+        val records = selectedRecords.value.orEmpty()
+        return ServerFeatureFlags.editsFolderDates && records.size > 1 &&
+                records.any { it.type == RecordType.FOLDER } &&
+                canEditAll(records) && fileRepository.canSaveDatesOnV2(records)
+    }
+
+    protected open fun canEditAll(records: List<Record>): Boolean =
+        CurrentArchivePermissionsManager.instance.isEditAvailable()
+
+    private fun editMetadataForSelectedRecords() = leaveSelectionWith { showEditMetadataRequest.value = it }
+
+    // A copy: the selection is emptied while the sheet is open.
+    private fun adjustDateForSelectedRecords() = leaveSelectionWith { showAdjustDateRequest.value = ArrayList(it) }
+
+    private fun leaveSelectionWith(open: (MutableList<Record>) -> Unit) {
         isSelectionMode.value = false
         getShrinkIslandRequest().call()
         val recordsToModify = selectedRecords.value
         if (!recordsToModify.isNullOrEmpty()) {
-            showEditMetadataRequest.value = recordsToModify!!
+            open(recordsToModify)
             waitAndHideActionIsland()
             viewModelScope.launch {
                 delay(DELAY_TO_POPULATE_ISLAND_MILLIS)
@@ -266,6 +289,8 @@ abstract class SelectionViewModel(application: Application) : RelocationViewMode
     fun getShowSelectionOptionsRequest(): SingleLiveEvent<List<RecordUiModel>> = showSelectionOptionsRequest
 
     fun getShowEditMetadataScreenRequest(): SingleLiveEvent<MutableList<Record>> = showEditMetadataRequest
+
+    fun getShowAdjustDateRequest(): SingleLiveEvent<ArrayList<Record>> = showAdjustDateRequest
 
     fun getRefreshCurrentFolderRequest(): SingleLiveEvent<Void?> = refreshCurrentFolderRequest
 

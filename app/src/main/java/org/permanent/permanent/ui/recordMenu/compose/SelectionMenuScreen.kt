@@ -77,6 +77,11 @@ fun SelectionMenuScreen(
                         text = stringResource(R.string.edit_files_metadata),
                     ) { onItemClick(item) }
 
+                    RecordMenuItem.AdjustDateTime -> SettingsMenuItem(
+                        iconResource = painterResource(id = R.drawable.ic_calendar_primary),
+                        text = stringResource(R.string.adjust_date_and_time),
+                    ) { onItemClick(item) }
+
                     RecordMenuItem.Copy -> SettingsMenuItem(
                         iconResource = painterResource(id = R.drawable.ic_copy_primary),
                         text = stringResource(R.string.copy_to_another_folder),

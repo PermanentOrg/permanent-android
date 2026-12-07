@@ -1,6 +1,7 @@
 package org.permanent.permanent.ui.bulkEditMetadata
 
 import android.app.Dialog
+import android.content.Context
 import android.content.DialogInterface
 import android.graphics.Color
 import android.os.Bundle
@@ -11,6 +12,7 @@ import android.widget.FrameLayout
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.os.bundleOf
+import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
@@ -20,6 +22,7 @@ import org.permanent.permanent.models.DatedValue
 import org.permanent.permanent.models.DisplayDated
 import org.permanent.permanent.models.EditedDate
 import org.permanent.permanent.models.Record
+import org.permanent.permanent.ui.ComingSoonDialogFragment
 import org.permanent.permanent.ui.PermanentBottomSheetFragment
 import org.permanent.permanent.ui.bulkEditMetadata.compose.EditDateTimeScreen
 import org.permanent.permanent.ui.myFiles.PARCELABLE_FILES_KEY
@@ -114,6 +117,18 @@ class EditDateTimeFragment : PermanentBottomSheetFragment() {
     fun getOnDateChanged() = onDateChanged
 
     companion object {
+        // The list menus' door: the complex-date message when an item's date can't be edited
+        // in the app, else the sheet. The observer lives on the sheet, which outlives the menu.
+        fun showFor(
+            fragmentManager: FragmentManager, context: Context, records: ArrayList<Record>, onSaved: () -> Unit
+        ) {
+            if (ComingSoonDialogFragment.showForComplexDates(fragmentManager, context, records)) return
+            val dateFragment = EditDateTimeFragment()
+            dateFragment.setBundleArguments(records)
+            dateFragment.show(fragmentManager, dateFragment.tag)
+            dateFragment.getOnDateChanged().observe(dateFragment) { onSaved() }
+        }
+
         private const val DISPLAY_TIME_KEY = "display_time_key"
         private const val LEGACY_DATE_KEY = "legacy_date_key"
         private const val TIMEZONE_KEY = "timezone_key"

@@ -3,6 +3,7 @@ package org.permanent.permanent.models
 import android.os.Parcel
 import android.os.Parcelable
 import androidx.lifecycle.MutableLiveData
+import org.permanent.permanent.CurrentArchivePermissionsManager
 import org.permanent.permanent.network.models.ArchiveVO
 import org.permanent.permanent.network.models.FileData
 import org.permanent.permanent.network.models.FolderVO
@@ -296,3 +297,7 @@ open class Record : Parcelable, DisplayDated {
         }
     }
 }
+
+// A shared item's role, never above the user's role in the current archive.
+fun Record.effectiveAccessRole(): AccessRole =
+    accessRole?.getInferior(CurrentArchivePermissionsManager.instance.getAccessRole()) ?: AccessRole.VIEWER

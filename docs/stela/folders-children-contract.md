@@ -1055,8 +1055,21 @@ zone as it is (hidden). Location edits keep the zone (stored on the record).
 date shows again (as on Web and iOS). Sent only when the date was edited. **Hidden for now**
 (`FeatureFlags.allowsClearingDate = false`, 2026-11-11): no Clear row, and Save is disabled while
 every field is empty, so no path sends `null` until the backend fills `displayTime` for all items.
-The clear code stays for when the flag is turned on. Folder write:
-`updateFolderDisplayTime` (same gate, success = echoed `displayTime`, no V1) — no caller yet.
+The clear code stays for when the flag is turned on.
+
+**Folder dates (VSP-1901, 2026-12-07).** Behind the server flag `folder-date-edit`
+(`ServerFeatureFlags.editsFolderDates`; off on staging and production while the server changes a
+folder's date when a file is added). On: a folder's menu shows "Adjust date and time" after Rename
+for users who can edit it, and a selection of several items with at least one folder gets the same
+row in the selection menu (not at the Shares root). The sheet is the single-date sheet; a complex
+date shows "Coming soon to mobile". Save: `updateRecordDates` with a folder in the list goes to
+`patchDatesWithFolders` — one PATCH per item in order (`PATCH /v2/folders/{id}` for a folder,
+`PATCH /v2/records/{id}` for a file), stops at the first failure, no V1 retry. A folder is sent for
+any archive (`patchFolder(ownArchiveOnly = false)`; `canSaveDatesOnV2` is the matching check);
+success = echoed `displayTime`. `location.timezone` is sent as for records. Staging 2026-12-07:
+own folder 200, editor on a folder from another archive 200, zone on a folder 200. A failed save
+shows the generic error in the sheet. At the Shares root the folder's date is read first
+(`getFolderV2`).
 
 **V1 failsafe for dates (2026-11-05).** V1 writes only `displayDT`, which no screen shows once an item
 has a `displayTime` or `edtf-date` is on. After a V2 failure, the save retries on V1 only when no
@@ -1125,7 +1138,7 @@ and milestone pickers share it; it is a lookup, not a save).
 - **Plumbing, no caller until Stage 3:** `IFileRepository.updateFolderLocation` (`PATCH
   /v2/folders/{id}` `{location}`, same gate, success = `data.location.id` present, no V1) and
   `clearRecordLocation` (`{"locationId": null}`, same gate, no V1). Both folder writes share
-  `patchFolder` with `updateFolderDisplayTime`. No V1 failsafe: `FolderVO` has no location field.
+  `patchFolder` with the folder date save, and keep the own-archive gate. No V1 failsafe: `FolderVO` has no location field.
 
 **Backend gaps (source-read; a and b live-verified on staging 2026-10-15):** copy of record 96730
 → 97173 pointed at the same row 2584; a coordinates-only PATCH on the copy moved the original too
