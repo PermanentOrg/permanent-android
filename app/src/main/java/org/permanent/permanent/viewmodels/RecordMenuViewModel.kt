@@ -30,11 +30,14 @@ import org.permanent.permanent.models.FileType
 import org.permanent.permanent.models.Record
 import org.permanent.permanent.models.RecordType
 import org.permanent.permanent.models.Upload
+import org.permanent.permanent.models.effectiveAccessRole
+import org.permanent.permanent.ServerFeatureFlags
 import org.permanent.permanent.ui.allowsSendACopy
 import org.permanent.permanent.ui.pendingInvitationCount
 import org.permanent.permanent.network.models.FileData
 import org.permanent.permanent.models.FileSessionData
 import org.permanent.permanent.network.IFileDataListener
+import org.permanent.permanent.network.IRecordListener
 import org.permanent.permanent.repositories.EventsRepositoryImpl
 import org.permanent.permanent.repositories.FileRepositoryImpl
 import org.permanent.permanent.repositories.IEventsRepository
@@ -106,9 +109,7 @@ class RecordMenuViewModel(application: Application) : ObservableAndroidViewModel
         this.isFragmentShownInRootFolder.value = isShownInRootFolder
         publicLink =
             if (workspace == Workspace.PUBLIC_ARCHIVES) buildPublicLink(currentArchiveNr) else null
-        actualAccessRole =
-            record.accessRole?.getInferior(CurrentArchivePermissionsManager.instance.getAccessRole())
-                ?: AccessRole.VIEWER
+        actualAccessRole = record.effectiveAccessRole()
 
         _recordName.value = record.displayName ?: ""
         _recordSize.value = bytesToHumanReadableString(record.size)
@@ -272,8 +273,8 @@ class RecordMenuViewModel(application: Application) : ObservableAndroidViewModel
             }
         }
 
-        if (record.type == RecordType.FOLDER || RecordMenuItem.Rename in hidden)
-            hidden.add(RecordMenuItem.AdjustDateTime)
+        val isLockedFolder = record.type == RecordType.FOLDER && !ServerFeatureFlags.editsFolderDates
+        if (isLockedFolder || RecordMenuItem.Rename in hidden) hidden.add(RecordMenuItem.AdjustDateTime)
 
         // The Info screen reads the record from the user's own archive
         val isOwnList = workspace == Workspace.PRIVATE_FILES || workspace == Workspace.PUBLIC_FILES ||
@@ -318,15 +319,36 @@ class RecordMenuViewModel(application: Application) : ObservableAndroidViewModel
 
     // The Shared Files root list comes without displayTime, so the date is loaded first.
     fun onAdjustDateTimeClick() {
-        if (workspace == Workspace.SHARES && isFragmentShownInRootFolder.value == true) {
-            requestFileData {
+        val isSharesRoot = workspace == Workspace.SHARES && isFragmentShownInRootFolder.value == true
+        when {
+            !isSharesRoot -> onAdjustDateTimeRequest.call()
+            record.type == RecordType.FOLDER -> requestFolderDate { onAdjustDateTimeRequest.call() }
+            else -> requestFileData {
                 record.displayTime = it.displayTime
                 record.timezone = it.timezone
                 onAdjustDateTimeRequest.call()
             }
-        } else {
-            onAdjustDateTimeRequest.call()
         }
+    }
+
+    private fun requestFolderDate(onLoaded: () -> Unit) {
+        val folderId = record.folderId ?: return
+        val folderLinkId = record.folderLinkId ?: return
+        _isBusyState.value = true
+        fileRepository.getFolderV2(folderId, folderLinkId, object : IRecordListener {
+
+            override fun onSuccess(record: Record) {
+                _isBusyState.value = false
+                this@RecordMenuViewModel.record.displayTime = record.displayTime
+                this@RecordMenuViewModel.record.timezone = record.timezone
+                onLoaded()
+            }
+
+            override fun onFailed(error: String?) {
+                _isBusyState.value = false
+                showSnackbar.value = error
+            }
+        })
     }
 
     fun onDownloadClick() {

@@ -958,6 +958,10 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
     override fun updateRecordDates(
         records: MutableList<Record>, zone: ZoneChange, retryOnV1: Boolean, listener: IResponseListener
     ) {
+        if (records.any { it.type == RecordType.FOLDER }) {
+            patchDatesWithFolders(records, zone, listener)
+            return
+        }
         val patches = if (!canPatchOnV2(records)) null
         else records.map { it.stelaRecordId to datePatchBody(it.displayTime).putZone(zone, it.timezone) }
         val clearsDate = records.any { it.displayTime == null }
@@ -965,10 +969,34 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
         patchV2OrV1(patches, R.string.file_info_update_success, listener, retryOnV1, v1)
     }
 
-    override fun updateFolderDisplayTime(
-        folderId: Int, archiveId: Int?, displayTime: String?, listener: IResponseListener
-    ) {
-        patchFolder(folderId, archiveId, datePatchBody(displayTime), listener) { it?.displayTime == displayTime }
+    // One PATCH per item, in order, stopping at the first failure. Re-sending is harmless.
+    private fun patchDatesWithFolders(records: List<Record>, zone: ZoneChange, listener: IResponseListener) {
+        if (!canSaveDatesOnV2(records)) {
+            listener.onFailed(context.getString(R.string.generic_error))
+            return
+        }
+        fun patchNext(index: Int) {
+            if (index == records.size) {
+                listener.onSuccess(context.getString(R.string.file_info_update_success))
+                return
+            }
+            val record = records[index]
+            val body = datePatchBody(record.displayTime).putZone(zone, record.timezone)
+            val onItemDone = object : IResponseListener {
+                override fun onSuccess(message: String?) = patchNext(index + 1)
+                override fun onFailed(error: String?) = listener.onFailed(error)
+            }
+            if (record.type == RecordType.FOLDER) {
+                patchFolder(record.folderId ?: 0, record.archiveId, body, onItemDone, ownArchiveOnly = false) {
+                    it?.displayTime == record.displayTime
+                }
+            } else {
+                patchRecordsV2(listOf(record.stelaRecordId to body), R.string.file_info_update_success, onItemDone) {
+                    onItemDone.onFailed(context.getString(R.string.generic_error))
+                }
+            }
+        }
+        patchNext(0)
     }
 
     override fun updateFolderLocation(
@@ -1000,10 +1028,13 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
         archiveId: Int?,
         body: JSONObject,
         listener: IResponseListener,
+        ownArchiveOnly: Boolean = true,
         isApplied: (ItemDTO?) -> Boolean
     ) {
         val sessionArchiveId = stelaPatchSessionArchiveId()
-        if (sessionArchiveId == null || !isEligibleForStelaPatch(folderId, archiveId, sessionArchiveId)) {
+        val isEligible = if (ownArchiveOnly) isEligibleForStelaPatch(folderId, archiveId, sessionArchiveId ?: 0)
+        else folderId > 0
+        if (sessionArchiveId == null || !isEligible) {
             listener.onFailed(context.getString(R.string.generic_error))
             return
         }
@@ -1183,6 +1214,13 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
     override fun canPatchOnV2(records: List<Record>): Boolean {
         val sessionArchiveId = stelaPatchSessionArchiveId() ?: return false
         return records.isNotEmpty() && records.all { it.isEligibleForStelaPatch(sessionArchiveId) }
+    }
+
+    override fun canSaveDatesOnV2(records: List<Record>): Boolean {
+        val sessionArchiveId = stelaPatchSessionArchiveId() ?: return false
+        return records.isNotEmpty() && records.all {
+            if (it.type == RecordType.FOLDER) (it.folderId ?: 0) > 0 else it.isEligibleForStelaPatch(sessionArchiveId)
+        }
     }
 
     override fun canPatchOnV2(fileData: FileData): Boolean {

@@ -23,6 +23,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +74,8 @@ fun EditDateTimeScreen(
     val focusRequesters = remember { DateTimeField.entries.associateWith { FocusRequester() } }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimeWheel by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val saveErrorText = stringResource(R.string.generic_error)
 
     val entry = viewModel.entry.value
     val errors = entry.errors
@@ -288,6 +292,13 @@ fun EditDateTimeScreen(
                     .offset { IntOffset(0, (timeBoxTop - sheetTop).roundToInt()) }
             )
         }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 96.dp)
+        )
     }
 
     if (showDatePicker) {
@@ -305,12 +316,23 @@ fun EditDateTimeScreen(
     if (viewModel.showConfirmation.value) {
         CustomDialog(
             title = stringResource(id = R.string.date_confirmation_title),
-            subtitle = pluralStringResource(R.plurals.date_confirmation_message, viewModel.recordsCount, viewModel.recordsCount),
+            subtitle = if (viewModel.hasFolder) {
+                stringResource(R.string.date_confirmation_message_items, viewModel.recordsCount)
+            } else {
+                pluralStringResource(R.plurals.date_confirmation_message, viewModel.recordsCount, viewModel.recordsCount)
+            },
             okButtonText = stringResource(id = R.string.set_date_and_time),
             cancelButtonText = stringResource(id = R.string.button_cancel),
             onConfirm = viewModel::save,
             onDismiss = viewModel::onConfirmationDismissed
         )
+    }
+
+    LaunchedEffect(key1 = viewModel.showSaveError.value) {
+        if (viewModel.showSaveError.value) {
+            snackbarHostState.showSnackbar(saveErrorText)
+            viewModel.showSaveError.value = false
+        }
     }
 
     LaunchedEffect(key1 = viewModel.shouldClose.value, block = {

@@ -13,6 +13,7 @@ import org.permanent.permanent.FeatureFlags
 import org.permanent.permanent.models.DisplayDated
 import org.permanent.permanent.models.EditedDate
 import org.permanent.permanent.models.Record
+import org.permanent.permanent.models.RecordType
 import org.permanent.permanent.models.applyEditedDate
 import org.permanent.permanent.network.IResponseListener
 import org.permanent.permanent.repositories.FileRepositoryImpl
@@ -35,9 +36,11 @@ class EditDateTimeViewModel(application: Application) : ObservableAndroidViewMod
     private var isSetUp = false
     val recordsCount: Int
         get() = if (isPickOnly) 1 else records.size
+    val hasFolder: Boolean
+        get() = records.any { it.type == RecordType.FOLDER }
     var shouldClose: MutableState<Boolean> = mutableStateOf(false)
     var isBusy: MutableState<Boolean> = mutableStateOf(false)
-    val showMessage = mutableStateOf("")
+    val showSaveError = mutableStateOf(false)
     val showConfirmation = mutableStateOf(false)
     val entry = mutableStateOf(DateTimeEntry())
     private var isTouched = false
@@ -67,7 +70,7 @@ class EditDateTimeViewModel(application: Application) : ObservableAndroidViewMod
         entries.singleOrNull()?.let { entry.value = it }
         if (records.size == 1) entry.value = entry.value.copy(zoneId = records.first().timezone)
         openingZone = entry.value.zoneId
-        savesZone = fileRepository.canPatchOnV2(records)
+        savesZone = fileRepository.canSaveDatesOnV2(records)
         isAdjusting = records.size == 1 && records.first().shownDate != null
     }
 
@@ -195,7 +198,7 @@ class EditDateTimeViewModel(application: Application) : ObservableAndroidViewMod
 
             override fun onFailed(error: String?) {
                 isBusy.value = false
-                error?.let { showMessage.value = it }
+                showSaveError.value = true
             }
         })
     }

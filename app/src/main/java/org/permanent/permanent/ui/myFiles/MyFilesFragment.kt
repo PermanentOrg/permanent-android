@@ -66,6 +66,7 @@ import org.permanent.permanent.ui.public.PublicFragment
 import org.permanent.permanent.ui.recordMenu.RecordMenuAnchor
 import org.permanent.permanent.ui.recordMenu.RecordMenuFragment
 import org.permanent.permanent.ui.recordMenu.RecordUiModel
+import org.permanent.permanent.ui.bulkEditMetadata.EditDateTimeFragment
 import org.permanent.permanent.ui.recordMenu.SelectionMenuFragment
 import org.permanent.permanent.ui.shareManagement.ShareLinkFragment
 import org.permanent.permanent.ui.shareManagement.ShareManagementFragment
@@ -424,9 +425,13 @@ class MyFilesFragment : PermanentBaseFragment() {
 
     private val showSelectionMenuObserver = Observer<List<RecordUiModel>> {
         selectionMenuFragment = SelectionMenuFragment()
-        selectionMenuFragment?.setSelectedRecords(it)
+        selectionMenuFragment?.setSelectedRecords(it, viewModel.canAdjustDateOfSelection())
         selectionMenuFragment?.show(parentFragmentManager, selectionMenuFragment?.tag)
         selectionMenuFragment?.getOnSelectionModifyRequest()?.observe(this, onSelectionModifyObserver)
+    }
+
+    private val showAdjustDateObserver = Observer<ArrayList<Record>> {
+        EditDateTimeFragment.showFor(parentFragmentManager, requireContext(), it) { viewModel.refreshCurrentFolder() }
     }
 
     private val showEditMetadataScreenObserver = Observer<MutableList<Record>> {
@@ -607,6 +612,7 @@ class MyFilesFragment : PermanentBaseFragment() {
         viewModel.getExpandIslandRequest().observe(this, expandIslandRequestObserver)
         viewModel.getRefreshCurrentFolderRequest().observe(this, refreshCurrentFolderObserver)
         viewModel.getShowSelectionOptionsRequest().observe(this, showSelectionMenuObserver)
+        viewModel.getShowAdjustDateRequest().observe(this, showAdjustDateObserver)
         viewModel.getShowEditMetadataScreenRequest().observe(this, showEditMetadataScreenObserver)
         viewModel.getOpenChecklistBottomSheet().observe(this, openChecklistBottomSheetObserver)
         addOptionsFragment?.getOnFilesSelected()?.observe(this, onFilesSelectedToUpload)
@@ -638,6 +644,7 @@ class MyFilesFragment : PermanentBaseFragment() {
         viewModel.getExpandIslandRequest().removeObserver(expandIslandRequestObserver)
         viewModel.getRefreshCurrentFolderRequest().removeObserver(refreshCurrentFolderObserver)
         viewModel.getShowSelectionOptionsRequest().removeObserver(showSelectionMenuObserver)
+        viewModel.getShowAdjustDateRequest().removeObserver(showAdjustDateObserver)
         viewModel.getShowEditMetadataScreenRequest().removeObserver(showEditMetadataScreenObserver)
         viewModel.getOpenChecklistBottomSheet().removeObserver(openChecklistBottomSheetObserver)
         bottomSheetFragment?.getOnChecklistItemClick()?.removeObserver(onChecklistItemClickObserver)

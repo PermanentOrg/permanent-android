@@ -787,6 +787,7 @@
         <item quantity="one">Are you sure you want to change the date and time of this file?</item>
         <item quantity="other">Are you sure you want to change the date and time of these %d files?</item>
     </plurals>
+    <string name="date_confirmation_message_items">Are you sure you want to change the date and time of these %d items?</string>
     <string name="set_date_and_time">Set date and time</string>
     <string name="file_names_updated">File names updated successfully</string>
     <string name="text_message">Text message</string>

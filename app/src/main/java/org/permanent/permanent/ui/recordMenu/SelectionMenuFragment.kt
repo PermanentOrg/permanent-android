@@ -31,9 +31,10 @@ class SelectionMenuFragment : PermanentBottomSheetFragment() {
     private val onModifyRequest = MutableLiveData<ModificationType>()
     private var pendingConfirmationItem: RecordMenuItem? = null
 
-    fun setSelectedRecords(records: List<RecordUiModel>) {
+    fun setSelectedRecords(records: List<RecordUiModel>, canAdjustDate: Boolean) {
         val bundle = Bundle()
         bundle.putParcelableArrayList(SELECTED_RECORDS_KEY, ArrayList(records))
+        bundle.putBoolean(CAN_ADJUST_DATE_KEY, canAdjustDate)
         arguments = bundle
     }
 
@@ -41,7 +42,7 @@ class SelectionMenuFragment : PermanentBottomSheetFragment() {
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View = ComposeView(requireContext()).apply {
         val selectedRecords = arguments?.getParcelableArrayList<RecordUiModel>(SELECTED_RECORDS_KEY)
-        selectedRecords?.let { viewModel.initWithSelection(it) }
+        selectedRecords?.let { viewModel.initWithSelection(it, arguments?.getBoolean(CAN_ADJUST_DATE_KEY) == true) }
 
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         setContent {
@@ -61,6 +62,7 @@ class SelectionMenuFragment : PermanentBottomSheetFragment() {
     private fun handleMenuClick(item: RecordMenuItem) {
         when (item) {
             RecordMenuItem.EditMetadata -> onModifyRequest.value = ModificationType.EDIT
+            RecordMenuItem.AdjustDateTime -> onModifyRequest.value = ModificationType.ADJUST_DATE
             RecordMenuItem.Copy -> onModifyRequest.value = ModificationType.COPY
             RecordMenuItem.Move -> onModifyRequest.value = ModificationType.MOVE
             RecordMenuItem.Delete -> pendingConfirmationItem = item
@@ -160,5 +162,6 @@ class SelectionMenuFragment : PermanentBottomSheetFragment() {
 
     companion object {
         const val SELECTED_RECORDS_KEY = "selected_records_key"
+        private const val CAN_ADJUST_DATE_KEY = "can_adjust_date_key"
     }
 }
