@@ -84,12 +84,4 @@ class CoordinatesTextTest {
             assertWithMessage(text).that(abs(place.longitude - longitude)).isAtMost(0.0000005 + 1e-12)
         }
     }
-
-    @Test
-    fun `two places are the same only when both numbers match`() {
-        val place = Coordinates(1.0, 2.0)
-        assertThat(place.isSamePlaceAs(Coordinates(1.0, 2.0))).isTrue()
-        assertThat(place.isSamePlaceAs(Coordinates(1.0, 3.0))).isFalse()
-        assertThat(place.isSamePlaceAs(null)).isFalse()
-    }
 }

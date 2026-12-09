@@ -23,6 +23,7 @@ class ChooseCoordinatesViewModel(application: Application) : ObservableAndroidVi
         private set
     var isSaving by mutableStateOf(false)
         private set
+    private var isValid by mutableStateOf(true)
     var showDiscardDialog by mutableStateOf(false)
     var saveError by mutableStateOf<String?>(null)
     // Typed coordinates can be off screen, so the map goes to them. A long press leaves the map still.
@@ -43,11 +44,7 @@ class ChooseCoordinatesViewModel(application: Application) : ObservableAndroidVi
 
     val startZoom: Float get() = if (opening == null) DEFAULT_ZOOM else PLACE_ZOOM
 
-    private val isValid: Boolean
-        get() = text.isBlank() || CoordinatesText.parse(text.trim()) != null
-
-    private val hasChange: Boolean
-        get() = coordinates?.let { !it.isSamePlaceAs(opening) } ?: (opening != null)
+    private val hasChange: Boolean get() = coordinates != opening
 
     val showsSave: Boolean get() = isValid && hasChange
 
@@ -55,11 +52,10 @@ class ChooseCoordinatesViewModel(application: Application) : ObservableAndroidVi
         if (isSaving) return
         text = typed
         val trimmed = typed.trim()
-        if (trimmed.isEmpty()) {
-            coordinates = null
-            return
-        }
-        val place = CoordinatesText.parse(trimmed) ?: return
+        val place = CoordinatesText.parse(trimmed)
+        isValid = trimmed.isEmpty() || place != null
+        if (trimmed.isEmpty()) coordinates = null
+        if (place == null) return
         // The field text is rounded, so text the app wrote itself must not count as a change.
         val written = CoordinatesText.decimalDegrees(place)
         coordinates = listOfNotNull(coordinates, opening)
@@ -71,12 +67,14 @@ class ChooseCoordinatesViewModel(application: Application) : ObservableAndroidVi
         if (isSaving) return
         coordinates = place
         text = CoordinatesText.decimalDegrees(place)
+        isValid = true
     }
 
     fun onClearClick() {
         if (isSaving) return
         text = ""
         coordinates = null
+        isValid = true
     }
 
     // True when the sheet can close now; otherwise it waits for a save or asks to confirm.

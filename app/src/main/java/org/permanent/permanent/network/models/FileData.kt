@@ -4,6 +4,7 @@ import android.os.Parcel
 import android.os.Parcelable
 import org.permanent.permanent.Constants
 import org.permanent.permanent.models.AccessRole
+import org.permanent.permanent.models.Coordinates
 import org.permanent.permanent.models.DisplayDated
 import org.permanent.permanent.models.FileType
 import org.permanent.permanent.models.Tag
@@ -32,6 +33,12 @@ class FileData private constructor() : Parcelable, DisplayDated {
     var longitude: Double = -1.0
     val hasCoordinates: Boolean
         get() = latitude != -1.0 && longitude != -1.0
+    var coordinates: Coordinates?
+        get() = if (hasCoordinates) Coordinates(latitude, longitude) else null
+        set(value) {
+            latitude = value?.latitude ?: -1.0
+            longitude = value?.longitude ?: -1.0
+        }
     var fileURL: String? = null
     var downloadURL: String? = null
     var thumbnail256: String? = null
@@ -161,12 +168,6 @@ class FileData private constructor() : Parcelable, DisplayDated {
         originalURL = parcel.readString()
         originalContentType = parcel.readString()
         timezone = parcel.readString()
-    }
-
-    fun update(locationVO: LocnVO) {
-        completeAddress = locationVO.getRecordAddress()
-        latitude = locationVO.latitude ?: -1.0
-        longitude = locationVO.longitude ?: -1.0
     }
 
     override fun writeToParcel(parcel: Parcel, flags: Int) {

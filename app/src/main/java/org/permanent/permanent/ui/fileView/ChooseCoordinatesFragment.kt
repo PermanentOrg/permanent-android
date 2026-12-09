@@ -62,16 +62,7 @@ class ChooseCoordinatesFragment : PermanentBottomSheetFragment() {
     }
 
     private val onSaved = Observer<String?> { message ->
-        val saved = viewModel.coordinates
-        setFragmentResult(
-            RESULT_KEY,
-            bundleOf(
-                HAS_COORDINATES_KEY to (saved != null),
-                LATITUDE_KEY to saved?.latitude,
-                LONGITUDE_KEY to saved?.longitude,
-                MESSAGE_KEY to message
-            )
-        )
+        setFragmentResult(RESULT_KEY, bundleOf(COORDINATES_KEY to viewModel.coordinates, MESSAGE_KEY to message))
         dismiss()
     }
 
@@ -100,9 +91,7 @@ class ChooseCoordinatesFragment : PermanentBottomSheetFragment() {
 
     companion object {
         const val RESULT_KEY = "choose_coordinates_result"
-        const val HAS_COORDINATES_KEY = "has_coordinates_key"
-        const val LATITUDE_KEY = "latitude_key"
-        const val LONGITUDE_KEY = "longitude_key"
+        const val COORDINATES_KEY = "coordinates_key"
         const val MESSAGE_KEY = "message_key"
         private const val TYPED_TEXT_KEY = "typed_text_key"
 

@@ -175,18 +175,20 @@ private fun String.toV1Timestamp(): String =
 // Records send archive/parent ids flat, folders nest them.
 private fun ItemDTO.resolvedArchiveId(): Int? = (archive?.id ?: archiveId)?.toIntOrNull()
 
-// The V2 `location` input for PATCH /v2/records/{id} — iOS toLocationInputPayload key for key,
-// never locationId. Null when there is nothing to send.
-fun LocnVO.toLocationInputJson(): JSONObject? {
+// The V2 `location` input, null when there is nothing to send. A PATCH keeps the fields it
+// leaves out, so replacesAddress sends null for the empty ones.
+fun LocnVO.toLocationInputJson(replacesAddress: Boolean = false): JSONObject? {
     val location = JSONObject()
-    fun putIfNotBlank(key: String, value: String?) {
-        value?.takeIf { it.isNotBlank() }?.let { location.put(key, it) }
+    fun putText(key: String, value: String?) {
+        val text = value?.takeIf { it.isNotBlank() }
+        if (text != null) location.put(key, text) else if (replacesAddress) location.put(key, JSONObject.NULL)
     }
-    putIfNotBlank("name", displayName)
-    putIfNotBlank("city", locality)
-    putIfNotBlank("state", adminOneName)
-    putIfNotBlank("country", country)
-    putIfNotBlank("sublocation", listOfNotNull(streetNumber, streetName).joinToString(" "))
+    putText("name", displayName)
+    putText("city", locality)
+    putText("state", adminOneName)
+    putText("country", country)
+    putText("sublocation", listOfNotNull(streetNumber, streetName).joinToString(" "))
+    if (replacesAddress) location.put("postalCode", JSONObject.NULL)
     latitude?.let { location.put("latitude", it) }
     longitude?.let { location.put("longitude", it) }
     return location.takeIf { it.length() > 0 }

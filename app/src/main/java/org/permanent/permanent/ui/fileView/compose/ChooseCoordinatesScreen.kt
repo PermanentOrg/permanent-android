@@ -69,11 +69,14 @@ import org.permanent.permanent.ui.bulkEditMetadata.compose.SheetCircleButton
 import org.permanent.permanent.ui.bulkEditMetadata.compose.SheetShape
 import org.permanent.permanent.ui.bulkEditMetadata.compose.mediumFont
 import org.permanent.permanent.ui.bulkEditMetadata.compose.regularFont
-import org.permanent.permanent.ui.composeComponents.CustomDialog
+import CustomDialog
 import org.permanent.permanent.viewmodels.ChooseCoordinatesViewModel
 
 // The pin picture is 71x84 with its shadow; the tip is 52 down.
 private val PinTip = Offset(0.5f, 52f / 84f)
+private val HeaderHeight = 84.dp
+private val MapSettings =
+    MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false, myLocationButtonEnabled = false)
 
 @Composable
 fun ChooseCoordinatesScreen(viewModel: ChooseCoordinatesViewModel, onCloseClick: () -> Unit, onDiscard: () -> Unit) {
@@ -97,10 +100,8 @@ fun ChooseCoordinatesScreen(viewModel: ChooseCoordinatesViewModel, onCloseClick:
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
-            uiSettings = MapUiSettings(
-                zoomControlsEnabled = false, mapToolbarEnabled = false, myLocationButtonEnabled = false
-            ),
-            contentPadding = PaddingValues(top = 84.dp),
+            uiSettings = MapSettings,
+            contentPadding = PaddingValues(top = HeaderHeight),
             onMapClick = { focusManager.clearFocus() },
             onMapLongClick = {
                 if (!viewModel.isSaving) {
@@ -110,10 +111,11 @@ fun ChooseCoordinatesScreen(viewModel: ChooseCoordinatesViewModel, onCloseClick:
                 }
             }
         ) {
+            val pinIcon = remember { BitmapDescriptorFactory.fromResource(R.drawable.ic_coordinates_pin) }
             if (pin != null) {
                 Marker(
                     state = markerState,
-                    icon = BitmapDescriptorFactory.fromResource(R.drawable.ic_coordinates_pin),
+                    icon = pinIcon,
                     anchor = PinTip,
                     onClick = { true }
                 )
@@ -125,20 +127,14 @@ fun ChooseCoordinatesScreen(viewModel: ChooseCoordinatesViewModel, onCloseClick:
             CoordinatesField(viewModel, modifier = Modifier.padding(horizontal = 24.dp))
         }
 
-        if (viewModel.showsSave) {
-            SaveButton(
-                isSaving = viewModel.isSaving,
-                onClick = {
-                    focusManager.clearFocus()
-                    viewModel.onSaveClick()
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(24.dp)
-            )
-        }
+        SaveArea(
+            viewModel,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(24.dp)
+        )
 
         SnackbarHost(
             hostState = snackbarHostState,
@@ -187,7 +183,7 @@ private fun Header(onCloseClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(84.dp)
+            .height(HeaderHeight)
             .background(Brush.verticalGradient(0.1f to Color.White, 1f to Color.Transparent))
             .padding(14.dp),
         verticalAlignment = Alignment.Top
@@ -269,6 +265,22 @@ private fun CoordinatesField(viewModel: ChooseCoordinatesViewModel, modifier: Mo
                     .clickable(enabled = !viewModel.isSaving, onClick = viewModel::onClearClick)
             )
         }
+    }
+}
+
+// Reads the typed text on its own, so typing does not redraw the map.
+@Composable
+private fun SaveArea(viewModel: ChooseCoordinatesViewModel, modifier: Modifier) {
+    val focusManager = LocalFocusManager.current
+    if (viewModel.showsSave) {
+        SaveButton(
+            isSaving = viewModel.isSaving,
+            onClick = {
+                focusManager.clearFocus()
+                viewModel.onSaveClick()
+            },
+            modifier = modifier
+        )
     }
 }
 

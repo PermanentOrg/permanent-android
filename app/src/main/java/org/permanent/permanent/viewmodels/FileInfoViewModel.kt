@@ -7,6 +7,8 @@ import androidx.lifecycle.MutableLiveData
 import org.permanent.permanent.CurrentArchivePermissionsManager
 import org.permanent.permanent.R
 import org.permanent.permanent.models.AccessRole
+import org.permanent.permanent.models.Coordinates
+import org.permanent.permanent.models.CoordinatesText
 import org.permanent.permanent.models.DisplayDated
 import org.permanent.permanent.models.EditedDate
 import org.permanent.permanent.models.ZoneChange
@@ -26,9 +28,9 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
     private val description = MutableLiveData<String>()
     private val infoDate = MutableLiveData<InfoRowDate?>()
     private var pickedDate: EditedDate? = null
-    private val address = MutableLiveData<String>()
+    private val locationText = MutableLiveData<String?>()
     private val onShowDatePickerRequest = SingleLiveEvent<Void?>()
-    val onShowLocationSearchRequest = SingleLiveEvent<Void?>()
+    val onShowCoordinatesRequest = SingleLiveEvent<Void?>()
     val onShowTagsEdit = SingleLiveEvent<Void?>()
     private val onFileInfoUpdated = SingleLiveEvent<String>()
     private val showMessage = SingleLiveEvent<String>()
@@ -47,9 +49,8 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
         name.value = fileData.displayName
         description.value = fileData.description
         refreshDate()
-        address.value = fileData.completeAddress
         existsTags.value = !fileData.tags.isNullOrEmpty()
-        hasCoordinates.value = fileData.hasCoordinates
+        refreshLocation()
     }
 
     fun onNameTextChanged(text: Editable) {
@@ -79,8 +80,20 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
     }
 
     fun onLocationClick() {
-        if (isEditable.value == true)
-            onShowLocationSearchRequest.value = onShowLocationSearchRequest.value
+        if (isEditable.value == true) onShowCoordinatesRequest.call()
+    }
+
+    fun onCoordinatesSaved(coordinates: Coordinates?, message: String?) {
+        fileData.coordinates = coordinates
+        refreshLocation()
+        message?.let { showMessage.value = it }
+    }
+
+    // Coordinates when the file has them, else its address.
+    private fun refreshLocation() {
+        locationText.value =
+            fileData.coordinates?.let(CoordinatesText::decimalDegrees) ?: fileData.completeAddress
+        hasCoordinates.value = fileData.hasCoordinates
     }
 
     fun onEditTagsClick() {
@@ -145,11 +158,9 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
 
     fun getInfoDate(): LiveData<InfoRowDate?> = infoDate
 
-    fun getAddress(): LiveData<String> = address
+    fun getLocationText(): LiveData<String?> = locationText
 
     fun getShowDatePicker(): LiveData<Void?> = onShowDatePickerRequest
-
-    fun getShowLocationSearch(): LiveData<Void?> = onShowLocationSearchRequest
 
     fun getOnFileInfoUpdated(): LiveData<String> = onFileInfoUpdated
 

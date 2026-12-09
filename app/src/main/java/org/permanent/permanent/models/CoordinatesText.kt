@@ -1,14 +1,13 @@
 package org.permanent.permanent.models
 
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
 
-data class Coordinates(val latitude: Double, val longitude: Double) {
-
-    fun isSamePlaceAs(other: Coordinates?): Boolean =
-        other != null && latitude == other.latitude && longitude == other.longitude
-}
+@Parcelize
+data class Coordinates(val latitude: Double, val longitude: Double) : Parcelable
 
 // Reads typed coordinates and writes them as text, by the same rules as iOS and Web.
 object CoordinatesText {
