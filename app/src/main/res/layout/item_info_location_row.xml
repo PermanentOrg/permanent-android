@@ -22,6 +22,10 @@
         <variable
             name="editable"
             type="boolean" />
+
+        <variable
+            name="hasMap"
+            type="boolean" />
     </data>
 
     <LinearLayout
@@ -46,28 +50,42 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:background="@{editable ? @drawable/bg_info_row_box : null}"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:orientation="vertical"
             android:padding="@{editable ? @dimen/info_row_box_padding : 0f}">
 
-            <TextView
-                android:id="@+id/tvValue"
-                style="@style/InfoRowValue"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="@{placeholder}"
-                android:padding="0dp"
-                android:text="@{value}" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <ImageView
-                android:id="@+id/ivIcon"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginStart="12dp"
-                android:contentDescription="@null"
-                android:src="@{TextUtils.isEmpty(value) ? @drawable/ic_info_plus_white : @drawable/ic_info_edit_white}"
-                android:visibility="@{editable ? View.VISIBLE : View.GONE}" />
+                <TextView
+                    android:id="@+id/tvValue"
+                    style="@style/InfoRowValue"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@{placeholder}"
+                    android:padding="0dp"
+                    android:text="@{value}" />
+
+                <ImageView
+                    android:id="@+id/ivIcon"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginStart="12dp"
+                    android:contentDescription="@null"
+                    android:src="@{TextUtils.isEmpty(value) ? @drawable/ic_info_plus_white : @drawable/ic_info_edit_white}"
+                    android:visibility="@{editable ? View.VISIBLE : View.GONE}" />
+            </LinearLayout>
+
+            <com.google.android.gms.maps.MapView
+                android:id="@+id/mapView"
+                android:layout_width="match_parent"
+                android:layout_height="160dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_info_location_map"
+                android:visibility="@{hasMap ? View.VISIBLE : View.GONE}" />
         </LinearLayout>
     </LinearLayout>
 </layout>

@@ -24,18 +24,22 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapView
 import com.google.android.gms.maps.OnMapReadyCallback
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.material.chip.Chip
 import com.google.android.material.snackbar.Snackbar
 import org.permanent.permanent.R
 import org.permanent.permanent.databinding.FragmentFileInfoBinding
+import org.permanent.permanent.models.Coordinates
 import org.permanent.permanent.models.Tag
 import org.permanent.permanent.network.models.FileData
 import org.permanent.permanent.ui.PermanentBaseFragment
 import org.permanent.permanent.ui.ComingSoonDialogFragment
 import org.permanent.permanent.ui.bulkEditMetadata.EditDateTimeFragment
 import org.permanent.permanent.ui.showKeyboardFor
+import org.permanent.permanent.viewmodels.ChooseCoordinatesViewModel
 import org.permanent.permanent.viewmodels.FileInfoViewModel
 
 class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.OnMapClickListener {
@@ -43,6 +47,8 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
     private lateinit var viewModel: FileInfoViewModel
     private lateinit var binding: FragmentFileInfoBinding
     private var mapView: MapView? = null
+    private var map: GoogleMap? = null
+    private var marker: Marker? = null
     private var fileData: FileData? = null
 
     override fun onCreateView(
@@ -55,8 +61,19 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
         binding.executePendingBindings()
         binding.lifecycleOwner = this
         binding.viewModel = viewModel
-        mapView = binding.mapView
+        mapView = binding.locationRow.mapView
+        mapView?.clipToOutline = true
         mapView?.onCreate(savedInstanceState)
+        map = null
+        childFragmentManager.setFragmentResultListener(
+            ChooseCoordinatesFragment.RESULT_KEY, viewLifecycleOwner
+        ) { _, result ->
+            viewModel.onCoordinatesSaved(
+                result.getParcelable<Coordinates>(ChooseCoordinatesFragment.COORDINATES_KEY),
+                result.getString(ChooseCoordinatesFragment.MESSAGE_KEY)
+            )
+            showPin()
+        }
         arguments?.takeIf { it.containsKey(PARCELABLE_FILE_DATA_KEY) }?.apply {
             getParcelable<FileData>(PARCELABLE_FILE_DATA_KEY)?.also {
                 fileData = it
@@ -68,7 +85,7 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
                     mutableTags.sortBy { tag -> tag.name.lowercase() }
                     createChipsFor(mutableTags)
                 }
-                if (it.hasCoordinates) mapView?.getMapAsync(this@FileInfoFragment)
+                showPin()
             }
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
@@ -129,19 +146,36 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
     }
 
     override fun onMapReady(googleMap: GoogleMap) {
-        fileData?.let {
-            val latLng = LatLng(it.latitude, it.longitude)
-            googleMap.apply {
-                addMarker(MarkerOptions().position(latLng))
-                animateCamera(CameraUpdateFactory.newLatLngZoom(latLng, 9.9f))
-                if (viewModel.getIsEditable().value == true)
-                    setOnMapClickListener(this@FileInfoFragment)
-            }
+        map = googleMap
+        marker = null
+        googleMap.uiSettings.setAllGesturesEnabled(false)
+        googleMap.uiSettings.isMapToolbarEnabled = false
+        googleMap.setOnMapClickListener(this)
+        googleMap.setOnMarkerClickListener {
+            viewModel.onLocationClick()
+            true
         }
+        showPin()
+    }
+
+    private fun showPin() {
+        val coordinates = fileData?.coordinates ?: return
+        val googleMap = map ?: run {
+            mapView?.getMapAsync(this)
+            return
+        }
+        val latLng = LatLng(coordinates.latitude, coordinates.longitude)
+        marker?.remove()
+        marker = googleMap.addMarker(
+            MarkerOptions().position(latLng)
+                .icon(BitmapDescriptorFactory.fromResource(R.drawable.ic_coordinates_pin_small))
+                .anchor(0.5f, 0.5f)
+        )
+        googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(latLng, ChooseCoordinatesViewModel.PLACE_ZOOM))
     }
 
     override fun onMapClick(latLng: LatLng) {
-        viewModel.onShowLocationSearchRequest.call()
+        viewModel.onLocationClick()
     }
 
     private val onShowDatePicker = Observer<Void?> {
@@ -153,10 +187,9 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
         dateFragment.getOnDateChanged().observe(dateFragment) { viewModel.onDatePicked(it) }
     }
 
-    private val onShowLocationSearch = Observer<Void?> {
-        val bundle = bundleOf(PARCELABLE_FILE_DATA_KEY to fileData)
-        findNavController()
-            .navigate(R.id.action_fileMetadataFragment_to_locationSearchFragment, bundle)
+    private val onShowCoordinates = Observer<Void?> {
+        viewModel.saveChanges()
+        fileData?.let { ChooseCoordinatesFragment.newInstance(it).show(childFragmentManager, null) }
     }
 
     private val onFileInfoUpdated = Observer<String> { fileName ->
@@ -194,7 +227,7 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
 
     override fun connectViewModelEvents() {
         viewModel.getShowDatePicker().observe(this, onShowDatePicker)
-        viewModel.getShowLocationSearch().observe(this, onShowLocationSearch)
+        viewModel.onShowCoordinatesRequest.observe(this, onShowCoordinates)
         viewModel.getOnFileInfoUpdated().observe(this, onFileInfoUpdated)
         viewModel.getShowTagsEdit().observe(this, onShowTagsEdit)
         viewModel.getShowMessage().observe(this, onShowMessage)
@@ -203,7 +236,7 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
 
     override fun disconnectViewModelEvents() {
         viewModel.getShowDatePicker().removeObserver(onShowDatePicker)
-        viewModel.getShowLocationSearch().removeObserver(onShowLocationSearch)
+        viewModel.onShowCoordinatesRequest.removeObserver(onShowCoordinates)
         viewModel.getOnFileInfoUpdated().removeObserver(onFileInfoUpdated)
         viewModel.getShowTagsEdit().removeObserver(onShowTagsEdit)
         viewModel.getShowMessage().removeObserver(onShowMessage)

@@ -2,6 +2,7 @@ package org.permanent.permanent.repositories
 
 import okhttp3.MediaType
 import okhttp3.ResponseBody
+import org.permanent.permanent.models.Coordinates
 import org.permanent.permanent.models.ZoneChange
 import org.permanent.permanent.models.NavigationFolderIdentifier
 import org.permanent.permanent.models.Record
@@ -150,7 +151,8 @@ interface IFileRepository {
         zone: ZoneChange = ZoneChange.Keep
     )
 
-    fun updateRecord(locnVO: LocnVO, fileData: FileData, listener: IResponseListener)
+    // Null clears the coordinates. The address stays.
+    fun updateRecordCoordinates(fileData: FileData, coordinates: Coordinates?, listener: IResponseListener)
 
     fun updateRecord(record: Record, newName: String, listener: IResponseListener)
 

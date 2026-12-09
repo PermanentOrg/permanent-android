@@ -895,7 +895,7 @@ a 401), Editor+ on the record (403 otherwise), `Content-Type: application/json` 
 | `displayName` | string, min 1, **not nullable** (`""`/`null` → 400) | rename, File Info name, bulk names; a blank name → not eligible → V1 |
 | `description` | string or `null`; **`""` → 400** (Joi) | File Info, bulk description; a blank description is sent as `null` (clears) |
 | `displayTime` | EDTF Level 2 (`@edtf-ts/core`) or `null` | File Info date, bulk date/time — EDTF Level 0 only; see "Display date/time" |
-| `location` | object `{ name, sublocation, city, state, postalCode, country, latitude, longitude, altitudeMeters, precision, timezone }`, ≥ 1 key; `oxor` with `locationId` | File Info location, bulk location — iOS `toLocationInputPayload` key for key: `name ← displayName`, `sublocation ← "streetNumber streetName"`, `city ← locality`, `state ← adminOneName`, `country ← country`, `latitude`/`longitude` as numbers; empty values omitted |
+| `location` | object `{ name, sublocation, city, state, postalCode, country, latitude, longitude, altitudeMeters, precision, timezone }`, ≥ 1 key; `oxor` with `locationId` | File Info location, bulk location — iOS `toLocationInputPayload` key for key: `name ← displayName`, `sublocation ← "streetNumber streetName"`, `city ← locality`, `state ← adminOneName`, `country ← country`, `latitude`/`longitude` as numbers; empty values omitted. Bulk location sends `null` for the blank address fields (it replaces the address); the Choose coordinates sheet sends only `latitude`/`longitude` |
 | `locationId` | integer or `null` (deprecated in the docs, still accepted) | never sent (iOS pins this) |
 
 At least one key is required. Omitted keys keep their value (`COALESCE` in `update_record.sql`),
@@ -1122,16 +1122,29 @@ and milestone pickers share it; it is a lookup, not a save).
   `city "Cluj-Napoca"`, `locality null`, `countryCode null`), which is why a Web-set city was
   missing before the fallback. V1 reads (`record/get`, used when Search opens a record) send it
   in `LocnVO.city` too, so `LocnVO` decodes `city` and the address uses it when `locality` is
-  empty (live 2026-10-20). Coordinates only → empty address with a map pin; address only → no
-  pin; partial address → the parts present; all-null → row hidden. Folders: `ItemDTO.location`
+  empty (live 2026-10-20). The Info tab Location row shows the coordinates as decimal degrees
+  (6 decimals) with a map and pin in the box; with an address and no coordinates it shows the
+  address and no map; all-null → "Add coordinates…". Folders: `ItemDTO.location`
   is decoded by the children listing and `GET /v2/folders`; no `Record` field until a Stage 3
   screen needs one.
-- **Write:** File Info and bulk location send two PATCHes per record: `{"locationId": null}`, then
-  `{location}` (`toLocationInputJson()`), with the V1 `record/update` failsafe (decision
-  2026-10-16). Unlinking first makes stela insert a new row, so fields of the old location don't
-  survive the merge and a copy sharing the row keeps its own location (gaps a and b below).
-  Live 2026-10-20, record 96770: row 2616 (Cluj-Napoca) → new row 2622 with only the new
-  coordinates. Records the gate rejects keep V1.
+- **Write, coordinates (VSP-1766):** the Choose coordinates sheet (Info tab Location row) calls
+  `updateRecordCoordinates(fileData, Coordinates?)`: one PATCH
+  `{"location":{"latitude","longitude"}}`, or two nulls to clear. The address fields stay. No V1
+  retry: a failed PATCH shows the generic error (V1 cannot keep the address, see below). Records
+  the gate rejects save through V1 `record/update` with a `LocnVO` that holds only the
+  coordinates, and V1 replaces the address with a looked-up one; clear on those shows the error.
+- **Write, bulk Edit Metadata:** one PATCH `{location}` per record with
+  `toLocationInputJson(replacesAddress = true)`: blank `name, sublocation, city, state, country`
+  and `postalCode` go as `null`, so nothing of the old address is left. V1 `record/update`
+  failsafe kept (decision 2026-10-16). Records the gate rejects keep V1. The unlink step
+  (`{"locationId": null}` first) used from 2026-10-20 was removed on 2026-12-09.
+- **Live-verified on staging 2026-12-09 (record 98754):** latitude + longitude only → 200,
+  address kept; two nulls → 200, coordinates null, address kept; on a record with no location →
+  a new row with only the coordinates, and clearing leaves an all-null row; explicit nulls for
+  `name, sublocation, city, state, postalCode` → 200, cleared. V1 `record/update` with the
+  record's own `locnId` and new coordinates answers success and changes nothing; without
+  `locnId` it writes a new row and replaces the address with a looked-up one. On the emulator
+  (record 96686): set and clear each sent one PATCH, 200.
   Record addresses use `LocnVO.getRecordAddress()`: the country name, with the code only as a
   fallback (Web parity; V2 writes store no code, V1 writes do), so the text after a save matches
   a reload on both paths. Profile and milestones keep `getUIAddress()` (code first).
@@ -1143,7 +1156,7 @@ and milestone pickers share it; it is a lookup, not a save).
 **Backend gaps (source-read; a and b live-verified on staging 2026-10-15):** copy of record 96730
 → 97173 pointed at the same row 2584; a coordinates-only PATCH on the copy moved the original too
 and kept the old city and state. Reported to backend on Slack 2026-10-15; filed by Cecilia as **PER-10864** "[stela] Location API bugs"
-(2026-10-26, epic PER-10417, Open). Android works around a and b for record writes since 2026-10-20 (unlink first, see Write above);
+(2026-10-26, epic PER-10417, Open). Android worked around a and b for record writes from 2026-10-20 to 2026-12-09 (unlink first);
 folders can't be unlinked, and other clients are still affected.
 
 **Status 2026-11-18:** the backend fixed a and b — **PER-10879** and **PER-10880**, Done, release
@@ -1155,8 +1168,8 @@ location fields can be cleared. c is **PER-10881**, in code review. PER-10864 wa
 which still shared row 2584, moved it to a new row (2670) and left the original unchanged;
 omitted keys still keep their value (the city stayed). `{"location":{"city":null}}` on 98754
 answered 200 and cleared `city` and `locality` in place (row 2669), the other fields kept.
-So a field is cleared with an explicit `null`. Android still unlinks first; that is no longer
-needed for a or b, and dropping it is a possible follow-up.
+So a field is cleared with an explicit `null`. Android dropped the unlink step on 2026-12-09
+(see Write above).
 - **a. Shared rows.** A V2 copy reuses the original's `locnid` (`copy_record.sql:142,208`), and a
   location PATCH updates that row in place, so editing a copy's location also moves the
   original's. Stela commit `3d6f6b97` notes the 1:1 schema (#746) is still pending. Likely on iOS too (same PATCH, not tested).

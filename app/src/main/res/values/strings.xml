@@ -481,7 +481,13 @@
     <string name="file_info_tags">Tags</string>
     <string name="file_info_add_description">Add description…</string>
     <string name="file_info_add_date_time">Add date and time…</string>
-    <string name="file_info_add_location">Add location…</string>
+    <string name="file_info_add_coordinates">Add coordinates…</string>
+    <string name="choose_coordinates">Choose coordinates</string>
+    <string name="clear_coordinates">Clear coordinates</string>
+    <string name="coordinates_discard_title">Discard changes?</string>
+    <string name="coordinates_discard_message">Your changes to the coordinates are not saved.</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
     <string name="file_info_tap_to_add">Tap to add</string>
     <string name="file_info_update_success">File info updated successfully.</string>
     <string name="button_add">Add</string>

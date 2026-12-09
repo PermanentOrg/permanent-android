@@ -17,6 +17,8 @@ import org.permanent.permanent.network.models.FileData
 import org.permanent.permanent.ui.PermanentBaseFragment
 import org.permanent.permanent.viewmodels.FileMetadataViewModel
 
+const val BOOLEAN_SHOULD_SCROLL_KEY = "boolean_should_scroll_key"
+
 class FileMetadataFragment: PermanentBaseFragment(), View.OnClickListener {
 
     private lateinit var viewModel: FileMetadataViewModel

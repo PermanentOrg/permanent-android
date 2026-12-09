@@ -15,6 +15,7 @@ import org.permanent.permanent.mapper.toRecordVO
 import org.permanent.permanent.models.ZoneChange
 import org.permanent.permanent.models.AccessRole
 import org.permanent.permanent.models.NavigationFolderIdentifier
+import org.permanent.permanent.models.Coordinates
 import org.permanent.permanent.models.Record
 import org.permanent.permanent.models.RecordType
 import org.permanent.permanent.models.Tag
@@ -923,11 +924,11 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
         listener: IResponseListener
     ) {
         val sessionArchiveId = stelaPatchSessionArchiveId()
-        val body = locnVO.toLocationPatchBody()
+        val body = locnVO.toLocationPatchBody(replacesAddress = true)
         val patches = if (sessionArchiveId == null || body == null ||
             !records.all { it.isEligibleForStelaPatch(sessionArchiveId) }
         ) null
-        else records.flatMap { locationPatches(it.stelaRecordId, body) }
+        else records.map { it.stelaRecordId to body }
         patchV2OrV1(patches, R.string.file_info_update_success, listener) {
             updateMultipleRecordsV1(records, locnVO, listener)
         }
@@ -1138,15 +1139,26 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
         })
     }
 
-    override fun updateRecord(locnVO: LocnVO, fileData: FileData, listener: IResponseListener) {
+    // V1 looks up an address for the point and replaces the saved one, and it cannot clear.
+    override fun updateRecordCoordinates(
+        fileData: FileData, coordinates: Coordinates?, listener: IResponseListener
+    ) {
         val sessionArchiveId = stelaPatchSessionArchiveId()
-        val body = locnVO.toLocationPatchBody()
-        val patches = if (sessionArchiveId == null || body == null ||
-            !isEligibleForStelaPatch(fileData.recordId, fileData.archiveId, sessionArchiveId)
-        ) null
-        else locationPatches(fileData.recordId, body)
-        patchV2OrV1(patches, R.string.file_location_update_success, listener) {
+        if (sessionArchiveId != null &&
+            isEligibleForStelaPatch(fileData.recordId, fileData.archiveId, sessionArchiveId)
+        ) {
+            val patches = listOf(fileData.recordId to coordinatesPatchBody(coordinates))
+            patchRecordsV2(patches, R.string.file_location_update_success, listener) {
+                listener.onFailed(context.getString(R.string.generic_error))
+            }
+        } else if (coordinates != null) {
+            val locnVO = LocnVO().apply {
+                latitude = coordinates.latitude
+                longitude = coordinates.longitude
+            }
             updateRecordLocationV1(locnVO, fileData, listener)
+        } else {
+            listener.onFailed(context.getString(R.string.generic_error))
         }
     }
 
@@ -1242,15 +1254,17 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
         return body.takeIf { it.length() > 0 }
     }
 
-    private fun LocnVO.toLocationPatchBody(): JSONObject? =
-        toLocationInputJson()?.let { JSONObject().put("location", it) }
+    private fun LocnVO.toLocationPatchBody(replacesAddress: Boolean = false): JSONObject? =
+        toLocationInputJson(replacesAddress)?.let { JSONObject().put("location", it) }
+
+    private fun coordinatesPatchBody(coordinates: Coordinates?): JSONObject {
+        val location = JSONObject()
+            .put("latitude", coordinates?.latitude ?: JSONObject.NULL)
+            .put("longitude", coordinates?.longitude ?: JSONObject.NULL)
+        return JSONObject().put("location", location)
+    }
 
     private fun clearLocationBody(): JSONObject = JSONObject().put("locationId", JSONObject.NULL)
-
-    // Stela merges a location PATCH into the record's current row, so old fields survive and
-    // copies sharing that row change too. Unlinking first makes the PATCH write a new row.
-    private fun locationPatches(recordId: Int, body: JSONObject): List<Pair<Int, JSONObject>> =
-        listOf(recordId to clearLocationBody(), recordId to body)
 
     // Null when any item has no expressible body — the whole edit then runs V1.
     private fun <T> List<T>.toPatchesOrNull(

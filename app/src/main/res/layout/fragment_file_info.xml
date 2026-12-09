@@ -57,18 +57,12 @@
 
                 <include
                     android:id="@+id/locationRow"
-                    layout="@layout/item_info_tap_row"
+                    layout="@layout/item_info_location_row"
                     app:editable="@{safeUnbox(viewModel.isEditable)}"
+                    app:hasMap="@{safeUnbox(viewModel.hasCoordinates)}"
                     app:label="@{@string/file_info_location}"
-                    app:placeholder="@{@string/file_info_add_location}"
-                    app:value="@{viewModel.address}" />
-
-                <com.google.android.gms.maps.MapView
-                    android:id="@+id/mapView"
-                    android:layout_width="match_parent"
-                    android:layout_height="200dp"
-                    android:layout_marginTop="8dp"
-                    android:visibility="@{safeUnbox(viewModel.hasCoordinates) ? View.VISIBLE : View.GONE}" />
+                    app:placeholder="@{@string/file_info_add_coordinates}"
+                    app:value="@{viewModel.locationText}" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
