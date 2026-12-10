@@ -16,6 +16,7 @@ import org.permanent.permanent.models.ZoneChange
 import org.permanent.permanent.models.AccessRole
 import org.permanent.permanent.models.NavigationFolderIdentifier
 import org.permanent.permanent.models.Coordinates
+import org.permanent.permanent.models.PlaceAddress
 import org.permanent.permanent.models.Record
 import org.permanent.permanent.models.RecordType
 import org.permanent.permanent.models.Tag
@@ -1160,6 +1161,20 @@ class FileRepositoryImpl(val context: Context) : IFileRepository {
         } else {
             listener.onFailed(context.getString(R.string.generic_error))
         }
+    }
+
+    override fun updateRecordPlace(
+        fileData: FileData, place: PlaceAddress, listener: IResponseListener
+    ) {
+        val onFailure = { listener.onFailed(context.getString(R.string.generic_error)) }
+        if (!canPatchOnV2(fileData)) {
+            onFailure()
+            return
+        }
+        val location = JSONObject()
+        place.stelaFields.forEach { (key, value) -> location.put(key, value ?: JSONObject.NULL) }
+        val patches = listOf(fileData.recordId to JSONObject().put("location", location))
+        patchRecordsV2(patches, R.string.file_location_update_success, listener, onFailure)
     }
 
     private fun updateRecordLocationV1(

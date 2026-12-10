@@ -5,6 +5,7 @@ import android.os.Parcelable
 import org.permanent.permanent.Constants
 import org.permanent.permanent.models.AccessRole
 import org.permanent.permanent.models.Coordinates
+import org.permanent.permanent.models.PlaceAddress
 import org.permanent.permanent.models.DisplayDated
 import org.permanent.permanent.models.FileType
 import org.permanent.permanent.models.Tag
@@ -29,6 +30,7 @@ class FileData private constructor() : Parcelable, DisplayDated {
     var originalFileName: String? = null
     var originalFileType: String? = null
     var completeAddress: String? = null
+    var place: PlaceAddress? = null
     var latitude: Double = -1.0
     var longitude: Double = -1.0
     val hasCoordinates: Boolean
@@ -102,6 +104,7 @@ class FileData private constructor() : Parcelable, DisplayDated {
         originalFileType = recordVO.uploadFileName?.substringAfter(".")
 
         completeAddress = recordVO.LocnVO?.getRecordAddress()
+        place = PlaceAddress.from(recordVO.LocnVO).takeUnless { it.isEmpty }
         latitude = recordVO.LocnVO?.latitude ?: -1.0
         longitude = recordVO.LocnVO?.longitude ?: -1.0
 
@@ -152,6 +155,7 @@ class FileData private constructor() : Parcelable, DisplayDated {
         originalFileName = parcel.readString()
         originalFileType = parcel.readString()
         completeAddress = parcel.readString()
+        place = parcel.readParcelable(PlaceAddress::class.java.classLoader)
         latitude = parcel.readDouble()
         longitude = parcel.readDouble()
         fileURL = parcel.readString()
@@ -188,6 +192,7 @@ class FileData private constructor() : Parcelable, DisplayDated {
         parcel.writeString(originalFileName)
         parcel.writeString(originalFileType)
         parcel.writeString(completeAddress)
+        parcel.writeParcelable(place, flags)
         parcel.writeDouble(latitude)
         parcel.writeDouble(longitude)
         parcel.writeString(fileURL)

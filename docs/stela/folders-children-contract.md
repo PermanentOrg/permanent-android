@@ -1133,6 +1133,35 @@ and milestone pickers share it; it is a lookup, not a save).
   retry: a failed PATCH shows the generic error (V1 cannot keep the address, see below). Records
   the gate rejects save through V1 `record/update` with a `LocnVO` that holds only the
   coordinates, and V1 replaces the address with a looked-up one; clear on those shows the error.
+- **Read, place and address (VSP-1862):** `LocationDTO` and `LocnVO` also decode `name`,
+  `sublocation` and `postalCode`. `PlaceAddress.from(LocnVO)` builds the six texts, new field
+  first, legacy column as fallback (`name ← displayName`, `sublocation ← street number + name`,
+  `city ← locality`); `FileData.place` holds it, `null` when all six are empty and no precision is set. With the server
+  flag `uncertain-locations` on (`ServerFeatureFlags.showsPlaceAndAddress`, off on staging
+  2026-12-09), the Location box shows a second line under the coordinates: the place name and
+  "address, city, state postalCode, country", or "Add a place or address…". The coordinates line
+  then shows coordinates only. Flag off: the box is unchanged. `precision` is decoded too
+  (`approximate`, `uncertain`, `approximate-uncertain`, `unknown`, or `null`): approximate puts
+  "Near" before the place name (before the address when there is no name), uncertain puts "(?)"
+  after the address (after the name when there is no address), unknown shows "Unknown place and
+  address".
+- **Write, place and address (VSP-1862):** the place sheet (search → form → country list) calls
+  `updateRecordPlace(fileData, PlaceAddress)`: one PATCH with all seven keys every time,
+  `{"location":{"name","sublocation","city","state","postalCode","country","precision"}}`,
+  `null` for an empty one, so Clear sends seven nulls. The form has three switches (Approximate,
+  Uncertain, Unknown, Figma 2026-12-10). Unknown hides the fields, switches the other two off
+  and saves `"precision":"unknown"` with six null texts (app choice; the design ticket leaves
+  open whether Unknown clears the texts). Coordinates are not sent and stay. No V1 retry (V1 cannot
+  clear a field); records the gate rejects show the generic error. Search uses the Google Places
+  SDK (autocomplete with no type filter, then `NAME` + `ADDRESS_COMPONENTS`); a country code is
+  shown as its name from `CountryCatalog`. Emulator, staging 2026-12-09 (record 96686): name +
+  street + city with three nulls → 200, shown after a reload; six nulls → 200, line back to the
+  placeholder. Emulator, staging 2026-12-10: `approximate` → 200 and "Near Oldfarm" on the row;
+  `unknown` with six nulls → 200, shown after a reload; `approximate-uncertain` → 400
+  `"location.precision" must be one of [approximate, uncertain, unknown, null]` (stela takes the
+  fifth value with PER-10927, in pull request that day). **Not verified:** the Places search (Google answers `9011` on debug builds: the
+  key does not accept the debug certificate), and the bulk location save, which still replaces a
+  saved place.
 - **Write, bulk Edit Metadata:** one PATCH `{location}` per record with
   `toLocationInputJson(replacesAddress = true)`: blank `name, sublocation, city, state, country`
   and `postalCode` go as `null`, so nothing of the old address is left. V1 `record/update`
