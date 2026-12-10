@@ -155,6 +155,11 @@ private fun FileDTO.derivedContentType(): String? {
 // V2 sends an empty location object where V1 sends null; the Info tab hides the row only on null.
 private fun LocationDTO.toLocnVO(): LocnVO? = LocnVO().also { vo ->
     vo.locnId = id?.toIntOrNull()
+    vo.name = name.orNullIfBlank()
+    vo.sublocation = sublocation.orNullIfBlank()
+    vo.city = city.orNullIfBlank()
+    vo.postalCode = postalCode.orNullIfBlank()
+    vo.precision = precision.orNullIfBlank()
     vo.streetNumber = streetNumber.orNullIfBlank()
     vo.streetName = streetName.orNullIfBlank()
     vo.locality = locality.orNullIfBlank() ?: city.orNullIfBlank()
@@ -164,8 +169,10 @@ private fun LocationDTO.toLocnVO(): LocnVO? = LocnVO().also { vo ->
     vo.latitude = latitude
     vo.longitude = longitude
 }.takeIf { vo ->
-    listOf(vo.streetNumber, vo.streetName, vo.locality, vo.adminOneName, vo.country, vo.countryCode, vo.latitude, vo.longitude)
-        .any { it != null }
+    listOf(
+        vo.name, vo.sublocation, vo.postalCode, vo.streetNumber, vo.streetName, vo.locality, vo.adminOneName,
+        vo.country, vo.countryCode, vo.latitude, vo.longitude, vo.precision
+    ).any { it != null }
 }
 
 // V2 timestamps ("2022-01-01T00:00:00.000Z", "…+00:00") -> V1's UTC "yyyy-MM-dd HH:mm:ss".

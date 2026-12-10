@@ -26,6 +26,22 @@
         <variable
             name="hasMap"
             type="boolean" />
+
+        <variable
+            name="showsPlace"
+            type="boolean" />
+
+        <variable
+            name="placeName"
+            type="String" />
+
+        <variable
+            name="placeAddress"
+            type="String" />
+
+        <variable
+            name="placePlaceholder"
+            type="String" />
     </data>
 
     <LinearLayout
@@ -33,7 +49,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingTop="@{editable ? @dimen/info_row_gap_boxed : @dimen/info_row_gap_plain}"
-        android:visibility="@{editable || !TextUtils.isEmpty(value) ? View.VISIBLE : View.GONE}">
+        android:visibility="@{editable || !TextUtils.isEmpty(value) || showsPlace ? View.VISIBLE : View.GONE}">
 
         <TextView
             android:id="@+id/tvLabel"
@@ -57,7 +73,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:visibility="@{editable || !TextUtils.isEmpty(value) ? View.VISIBLE : View.GONE}">
 
                 <TextView
                     android:id="@+id/tvValue"
@@ -76,6 +93,57 @@
                     android:layout_marginStart="12dp"
                     android:contentDescription="@null"
                     android:src="@{TextUtils.isEmpty(value) ? @drawable/ic_info_plus_white : @drawable/ic_info_edit_white}"
+                    android:visibility="@{editable ? View.VISIBLE : View.GONE}" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="12dp"
+                android:background="@color/white16"
+                android:visibility="@{showsPlace &amp;&amp; (editable || !TextUtils.isEmpty(value)) ? View.VISIBLE : View.GONE}" />
+
+            <LinearLayout
+                android:id="@+id/llPlace"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:visibility="@{showsPlace ? View.VISIBLE : View.GONE}">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvPlaceName"
+                        style="@style/InfoRowValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:padding="0dp"
+                        android:text="@{placeName}"
+                        android:visibility="@{TextUtils.isEmpty(placeName) ? View.GONE : View.VISIBLE}" />
+
+                    <TextView
+                        android:id="@+id/tvPlaceAddress"
+                        style="@style/InfoRowValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="@{placePlaceholder}"
+                        android:padding="0dp"
+                        android:text="@{placeAddress}"
+                        android:textColor="@color/white64"
+                        android:visibility="@{TextUtils.isEmpty(placeAddress) &amp;&amp; !TextUtils.isEmpty(placeName) ? View.GONE : View.VISIBLE}" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginStart="16dp"
+                    android:contentDescription="@null"
+                    android:src="@{TextUtils.isEmpty(placeName) &amp;&amp; TextUtils.isEmpty(placeAddress) ? @drawable/ic_info_plus_white : @drawable/ic_info_edit_white}"
                     android:visibility="@{editable ? View.VISIBLE : View.GONE}" />
             </LinearLayout>
 
