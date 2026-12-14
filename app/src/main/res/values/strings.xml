@@ -495,7 +495,7 @@
     <string name="place_edit_title">Edit place or address</string>
     <string name="place_add_custom">Add custom place or address</string>
     <string name="place_search_again">Search a place…</string>
-    <string name="place_unknown">Unknown place and address</string>
+    <string name="place_unknown">Unknown place or address</string>
     <string name="place_unknown_prompt">Unknown place and address…</string>
     <string name="place_near">Near %1$s</string>
     <string name="place_uncertain">%1$s (?)</string>

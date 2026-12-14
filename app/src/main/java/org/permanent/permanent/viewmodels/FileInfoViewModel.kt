@@ -2,6 +2,10 @@ package org.permanent.permanent.viewmodels
 
 import android.app.Application
 import android.text.Editable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import org.permanent.permanent.CurrentArchivePermissionsManager
@@ -34,7 +38,7 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
     private val onShowDatePickerRequest = SingleLiveEvent<Void?>()
     private val showsPlace = ServerFeatureFlags.showsPlaceAndAddress
     private val showsPlaceLine = MutableLiveData(false)
-    private val placeName = MutableLiveData<String?>()
+    private val placeName = MutableLiveData<CharSequence?>()
     private val placeAddress = MutableLiveData<String?>()
     val onShowCoordinatesRequest = SingleLiveEvent<Void?>()
     val onShowPlaceRequest = SingleLiveEvent<Void?>()
@@ -117,11 +121,12 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
     // "Near" goes before the first line shown, "(?)" after the last one.
     private fun refreshPlace() {
         val place = fileData.place
-        var name = place?.rowName
+        val typedName = place?.rowName
+        var name = typedName
         var address = place?.rowAddress
         if (place?.isUnknown == true) {
-            name = appContext.getString(R.string.place_unknown)
-            address = null
+            name = null
+            address = appContext.getString(R.string.place_unknown)
         } else {
             if (place?.isApproximate == true) {
                 if (name != null) name = appContext.getString(R.string.place_near, name)
@@ -132,9 +137,21 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
                 else name = name?.let { appContext.getString(R.string.place_uncertain, it) }
             }
         }
-        placeName.value = name
+        placeName.value = name?.let { withGreyMarks(it, typedName) }
         placeAddress.value = address
         showsPlaceLine.value = showsPlace && (isEditable.value == true || name != null || address != null)
+    }
+
+    // The typed name stays white; "Near" and "(?)" around it are grey, as the address line is.
+    private fun withGreyMarks(line: String, typed: String?): CharSequence {
+        val start = typed?.let(line::indexOf) ?: -1
+        if (typed == null || start < 0 || typed.length == line.length) return line
+        val grey = ContextCompat.getColor(appContext, R.color.white64)
+        return SpannableString(line).apply {
+            if (start > 0) setSpan(ForegroundColorSpan(grey), 0, start, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val end = start + typed.length
+            if (end < length) setSpan(ForegroundColorSpan(grey), end, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
     }
 
     fun onEditTagsClick() {
@@ -203,7 +220,7 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
 
     fun getShowsPlaceLine(): LiveData<Boolean> = showsPlaceLine
 
-    fun getPlaceName(): LiveData<String?> = placeName
+    fun getPlaceName(): LiveData<CharSequence?> = placeName
 
     fun getPlaceAddress(): LiveData<String?> = placeAddress
 

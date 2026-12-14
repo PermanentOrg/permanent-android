@@ -176,7 +176,8 @@ class PlaceAddressViewModel(application: Application) : ObservableAndroidViewMod
                 if (round != searchRound) return@addOnFailureListener
                 if (connectivityMonitor.isConnected) {
                     matches = Matches.None
-                    message = Message.FAILED
+                    // A member who left the search for the form gets no alert about it.
+                    if (screen == Screen.SEARCH) message = Message.FAILED
                 } else {
                     showNoInternet()
                 }

@@ -1147,8 +1147,9 @@ and milestone pickers share it; it is a lookup, not a save).
   then shows coordinates only. Flag off: the box is unchanged. `precision` is decoded too
   (`approximate`, `uncertain`, `approximate-uncertain`, `unknown`, or `null`): approximate puts
   "Near" before the place name (before the address when there is no name), uncertain puts "(?)"
-  after the address (after the name when there is no address), unknown shows "Unknown place and
-  address".
+  after the address (after the name when there is no address), unknown shows "Unknown place or
+  address" on the grey address line. "Near" and "(?)" on the name line are grey and the typed name is
+  white (emulator, staging 2026-12-14).
 - **Write, place and address (VSP-1862):** the place sheet (search → form → country list) calls
   `updateRecordPlace(fileData, PlaceAddress)`: one PATCH with all seven keys every time,
   `{"location":{"name","sublocation","city","state","postalCode","country","precision"}}`,
@@ -1159,7 +1160,8 @@ and milestone pickers share it; it is a lookup, not a save).
   clear a field); records the gate rejects show the generic error. Search uses the Google Places
   SDK (autocomplete with no type filter, then `NAME` + `ADDRESS_COMPONENTS`); a country code is
   shown as its name from `CountryCatalog`. The country list opens at the chosen country, and a
-  new search starts at the top (VSP-1919). Emulator, staging 2026-12-09 (record 96686): name +
+  new search starts at the top (VSP-1919). A search that fails after the member left the search
+  screen shows no alert (not checked on screen). Emulator, staging 2026-12-09 (record 96686): name +
   street + city with three nulls → 200, shown after a reload; six nulls → 200, line back to the
   placeholder. Emulator, staging 2026-12-10: `approximate` → 200 and "Near Oldfarm" on the row;
   `unknown` with six nulls → 200, shown after a reload; `approximate-uncertain` → 400

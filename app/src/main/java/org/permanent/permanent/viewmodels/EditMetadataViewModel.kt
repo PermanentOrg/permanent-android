@@ -47,7 +47,7 @@ class EditMetadataViewModel(application: Application) : ObservableAndroidViewMod
     }
 
     fun setLocationMenuName() {
-        records.firstOrNull()?.fileData?.completeAddress?.let { firstAddress: String ->
+        records.firstOrNull()?.fileData?.completeAddress?.takeIf { it.isNotBlank() }?.let { firstAddress: String ->
             var sameName = records.all { it.fileData?.completeAddress == firstAddress}
             if (sameName) {
                 locationMenuName.value = records.firstOrNull()?.fileData?.completeAddress
