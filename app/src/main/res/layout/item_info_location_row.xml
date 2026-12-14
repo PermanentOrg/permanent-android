@@ -33,7 +33,7 @@
 
         <variable
             name="placeName"
-            type="String" />
+            type="CharSequence" />
 
         <variable
             name="placeAddress"
