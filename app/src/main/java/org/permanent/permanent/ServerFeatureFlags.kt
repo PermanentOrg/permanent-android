@@ -14,6 +14,7 @@ import retrofit2.Response
 object ServerFeatureFlags {
     private const val EDTF_DATE = "edtf-date"
     private const val FOLDER_DATE_EDIT = "folder-date-edit"
+    private const val UNCERTAIN_LOCATIONS = "uncertain-locations"
 
     @Volatile
     private var enabledNames: Set<String> = emptySet()
@@ -27,6 +28,10 @@ object ServerFeatureFlags {
     // Off while the server still changes a folder's date when a file is added to it.
     val editsFolderDates: Boolean
         get() = FOLDER_DATE_EDIT in enabledNames
+
+    // The Info tab's place and address line, under the same switch as Web's picker.
+    val showsPlaceAndAddress: Boolean
+        get() = UNCERTAIN_LOCATIONS in enabledNames
 
     fun load(context: Context) {
         val prefs = PreferencesHelper(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))

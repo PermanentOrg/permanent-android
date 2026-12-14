@@ -33,6 +33,7 @@ import com.google.android.material.snackbar.Snackbar
 import org.permanent.permanent.R
 import org.permanent.permanent.databinding.FragmentFileInfoBinding
 import org.permanent.permanent.models.Coordinates
+import org.permanent.permanent.models.PlaceAddress
 import org.permanent.permanent.models.Tag
 import org.permanent.permanent.network.models.FileData
 import org.permanent.permanent.ui.PermanentBaseFragment
@@ -74,6 +75,14 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
             )
             showPin()
         }
+        childFragmentManager.setFragmentResultListener(
+            PlaceAddressFragment.RESULT_KEY, viewLifecycleOwner
+        ) { _, result ->
+            viewModel.onPlaceSaved(
+                result.getParcelable<PlaceAddress>(PlaceAddressFragment.PLACE_KEY),
+                result.getString(PlaceAddressFragment.MESSAGE_KEY)
+            )
+        }
         arguments?.takeIf { it.containsKey(PARCELABLE_FILE_DATA_KEY) }?.apply {
             getParcelable<FileData>(PARCELABLE_FILE_DATA_KEY)?.also {
                 fileData = it
@@ -81,6 +90,7 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
                 setUpTextRows()
                 binding.dateRow.llBox.setOnClickListener { viewModel.onDateClick() }
                 binding.locationRow.llBox.setOnClickListener { viewModel.onLocationClick() }
+                binding.locationRow.llPlace.setOnClickListener { viewModel.onPlaceClick() }
                 it.tags?.let { tags -> val mutableTags = tags.toMutableList()
                     mutableTags.sortBy { tag -> tag.name.lowercase() }
                     createChipsFor(mutableTags)
@@ -192,6 +202,11 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
         fileData?.let { ChooseCoordinatesFragment.newInstance(it).show(childFragmentManager, null) }
     }
 
+    private val onShowPlace = Observer<Void?> {
+        viewModel.saveChanges()
+        fileData?.let { PlaceAddressFragment.newInstance(it).show(childFragmentManager, null) }
+    }
+
     private val onFileInfoUpdated = Observer<String> { fileName ->
         (activity as AppCompatActivity?)?.supportActionBar?.title = fileName
         val resultIntent = Intent()
@@ -228,6 +243,7 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
     override fun connectViewModelEvents() {
         viewModel.getShowDatePicker().observe(this, onShowDatePicker)
         viewModel.onShowCoordinatesRequest.observe(this, onShowCoordinates)
+        viewModel.onShowPlaceRequest.observe(this, onShowPlace)
         viewModel.getOnFileInfoUpdated().observe(this, onFileInfoUpdated)
         viewModel.getShowTagsEdit().observe(this, onShowTagsEdit)
         viewModel.getShowMessage().observe(this, onShowMessage)
@@ -237,6 +253,7 @@ class FileInfoFragment : PermanentBaseFragment(), OnMapReadyCallback, GoogleMap.
     override fun disconnectViewModelEvents() {
         viewModel.getShowDatePicker().removeObserver(onShowDatePicker)
         viewModel.onShowCoordinatesRequest.removeObserver(onShowCoordinates)
+        viewModel.onShowPlaceRequest.removeObserver(onShowPlace)
         viewModel.getOnFileInfoUpdated().removeObserver(onFileInfoUpdated)
         viewModel.getShowTagsEdit().removeObserver(onShowTagsEdit)
         viewModel.getShowMessage().removeObserver(onShowMessage)

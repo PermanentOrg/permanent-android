@@ -2,6 +2,9 @@ package org.permanent.permanent.network.models
 
 data class LocationDTO(
     val id: String?,
+    val name: String? = null,
+    val sublocation: String? = null,
+    val postalCode: String? = null,
     val streetNumber: String?,
     val streetName: String?,
     val locality: String?,
@@ -12,4 +15,5 @@ data class LocationDTO(
     val latitude: Double?,
     val longitude: Double?,
     val timezone: String? = null,
+    val precision: String? = null,
 )

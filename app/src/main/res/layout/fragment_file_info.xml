@@ -61,7 +61,11 @@
                     app:editable="@{safeUnbox(viewModel.isEditable)}"
                     app:hasMap="@{safeUnbox(viewModel.hasCoordinates)}"
                     app:label="@{@string/file_info_location}"
+                    app:placeAddress="@{viewModel.placeAddress}"
+                    app:placeName="@{viewModel.placeName}"
+                    app:placePlaceholder="@{@string/file_info_add_place}"
                     app:placeholder="@{@string/file_info_add_coordinates}"
+                    app:showsPlace="@{safeUnbox(viewModel.showsPlaceLine)}"
                     app:value="@{viewModel.locationText}" />
 
                 <LinearLayout

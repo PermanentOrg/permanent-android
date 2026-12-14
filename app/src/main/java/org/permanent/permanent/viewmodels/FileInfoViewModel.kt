@@ -6,11 +6,13 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import org.permanent.permanent.CurrentArchivePermissionsManager
 import org.permanent.permanent.R
+import org.permanent.permanent.ServerFeatureFlags
 import org.permanent.permanent.models.AccessRole
 import org.permanent.permanent.models.Coordinates
 import org.permanent.permanent.models.CoordinatesText
 import org.permanent.permanent.models.DisplayDated
 import org.permanent.permanent.models.EditedDate
+import org.permanent.permanent.models.PlaceAddress
 import org.permanent.permanent.models.ZoneChange
 import org.permanent.permanent.models.applyEditedDate
 import org.permanent.permanent.network.IResponseListener
@@ -30,7 +32,12 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
     private var pickedDate: EditedDate? = null
     private val locationText = MutableLiveData<String?>()
     private val onShowDatePickerRequest = SingleLiveEvent<Void?>()
+    private val showsPlace = ServerFeatureFlags.showsPlaceAndAddress
+    private val showsPlaceLine = MutableLiveData(false)
+    private val placeName = MutableLiveData<String?>()
+    private val placeAddress = MutableLiveData<String?>()
     val onShowCoordinatesRequest = SingleLiveEvent<Void?>()
+    val onShowPlaceRequest = SingleLiveEvent<Void?>()
     val onShowTagsEdit = SingleLiveEvent<Void?>()
     private val onFileInfoUpdated = SingleLiveEvent<String>()
     private val showMessage = SingleLiveEvent<String>()
@@ -89,11 +96,45 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
         message?.let { showMessage.value = it }
     }
 
-    // Coordinates when the file has them, else its address.
+    fun onPlaceClick() {
+        if (isEditable.value == true) onShowPlaceRequest.call()
+    }
+
+    fun onPlaceSaved(place: PlaceAddress?, message: String?) {
+        fileData.place = place?.takeUnless { it.isEmpty }
+        refreshLocation()
+        message?.let { showMessage.value = it }
+    }
+
+    // Coordinates when the file has them, else its address. With the place line, the address shows there.
     private fun refreshLocation() {
-        locationText.value =
-            fileData.coordinates?.let(CoordinatesText::decimalDegrees) ?: fileData.completeAddress
+        val coordinatesText = fileData.coordinates?.let(CoordinatesText::decimalDegrees)
+        locationText.value = if (showsPlace) coordinatesText else coordinatesText ?: fileData.completeAddress
         hasCoordinates.value = fileData.hasCoordinates
+        refreshPlace()
+    }
+
+    // "Near" goes before the first line shown, "(?)" after the last one.
+    private fun refreshPlace() {
+        val place = fileData.place
+        var name = place?.rowName
+        var address = place?.rowAddress
+        if (place?.isUnknown == true) {
+            name = appContext.getString(R.string.place_unknown)
+            address = null
+        } else {
+            if (place?.isApproximate == true) {
+                if (name != null) name = appContext.getString(R.string.place_near, name)
+                else address = address?.let { appContext.getString(R.string.place_near, it) }
+            }
+            if (place?.isUncertain == true) {
+                if (address != null) address = appContext.getString(R.string.place_uncertain, address)
+                else name = name?.let { appContext.getString(R.string.place_uncertain, it) }
+            }
+        }
+        placeName.value = name
+        placeAddress.value = address
+        showsPlaceLine.value = showsPlace && (isEditable.value == true || name != null || address != null)
     }
 
     fun onEditTagsClick() {
@@ -159,6 +200,12 @@ class FileInfoViewModel(application: Application) : ObservableAndroidViewModel(a
     fun getInfoDate(): LiveData<InfoRowDate?> = infoDate
 
     fun getLocationText(): LiveData<String?> = locationText
+
+    fun getShowsPlaceLine(): LiveData<Boolean> = showsPlaceLine
+
+    fun getPlaceName(): LiveData<String?> = placeName
+
+    fun getPlaceAddress(): LiveData<String?> = placeAddress
 
     fun getShowDatePicker(): LiveData<Void?> = onShowDatePickerRequest
 

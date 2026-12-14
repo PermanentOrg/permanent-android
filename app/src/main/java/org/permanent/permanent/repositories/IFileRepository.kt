@@ -3,6 +3,7 @@ package org.permanent.permanent.repositories
 import okhttp3.MediaType
 import okhttp3.ResponseBody
 import org.permanent.permanent.models.Coordinates
+import org.permanent.permanent.models.PlaceAddress
 import org.permanent.permanent.models.ZoneChange
 import org.permanent.permanent.models.NavigationFolderIdentifier
 import org.permanent.permanent.models.Record
@@ -153,6 +154,9 @@ interface IFileRepository {
 
     // Null clears the coordinates. The address stays.
     fun updateRecordCoordinates(fileData: FileData, coordinates: Coordinates?, listener: IResponseListener)
+
+    // V2 only: V1 cannot clear a field. The coordinates are not sent and stay.
+    fun updateRecordPlace(fileData: FileData, place: PlaceAddress, listener: IResponseListener)
 
     fun updateRecord(record: Record, newName: String, listener: IResponseListener)
 

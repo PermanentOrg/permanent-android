@@ -6,6 +6,10 @@ import android.os.Parcelable
 class LocnVO() : Parcelable {
     var locnId: Int? = null
     var displayName: String? = null
+    var name: String? = null
+    var sublocation: String? = null
+    var postalCode: String? = null
+    var precision: String? = null
     var country: String? = null
     var streetNumber: String? = null
     var streetName: String? = null
@@ -31,6 +35,10 @@ class LocnVO() : Parcelable {
         latitude = parcel.readValue(Double::class.java.classLoader) as? Double
         longitude = parcel.readValue(Double::class.java.classLoader) as? Double
         uiAddress = parcel.readString()
+        name = parcel.readString()
+        sublocation = parcel.readString()
+        postalCode = parcel.readString()
+        precision = parcel.readString()
     }
 
     fun getUIAddress(): String {
@@ -64,6 +72,10 @@ class LocnVO() : Parcelable {
         parcel.writeValue(latitude)
         parcel.writeValue(longitude)
         parcel.writeString(uiAddress)
+        parcel.writeString(name)
+        parcel.writeString(sublocation)
+        parcel.writeString(postalCode)
+        parcel.writeString(precision)
     }
 
     override fun describeContents(): Int {
