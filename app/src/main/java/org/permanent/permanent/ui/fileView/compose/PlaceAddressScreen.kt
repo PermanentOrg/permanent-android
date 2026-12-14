@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -79,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.permanent.permanent.R
 import org.permanent.permanent.models.CountryCatalog
@@ -589,6 +592,13 @@ private fun CountryScreen(viewModel: PlaceAddressViewModel) {
     val countries = remember(query) { CountryCatalog.search(query) }
     val chosen = viewModel.place.country
     val blue900 = colorResource(R.color.blue900)
+    // Opens with the chosen country near the top, above the keyboard.
+    val listState = rememberLazyListState(
+        (CountryCatalog.all.indexOfFirst { it.name == chosen } - 2).coerceAtLeast(0)
+    )
+    LaunchedEffect(Unit) {
+        snapshotFlow { query }.drop(1).collect { listState.scrollToItem(0) }
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         TextBox(
             iconRes = R.drawable.ic_search_middle_grey,
@@ -609,7 +619,7 @@ private fun CountryScreen(viewModel: PlaceAddressViewModel) {
                 style = bodyStyle.copy(color = colorResource(R.color.blue400))
             )
         }
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
             items(countries, key = { it.code }) { country ->
                 val selected = country.name == chosen
                 Row(
@@ -832,20 +842,22 @@ private fun Messages(viewModel: PlaceAddressViewModel, onDiscard: () -> Unit) {
             onDismiss = dismiss
         )
         Message.NO_INTERNET ->
-            OkAlert(stringResource(R.string.no_internet_title), stringResource(R.string.no_internet_message), dismiss)
+            OkAlert(stringResource(R.string.no_internet_title), stringResource(R.string.no_internet_message), onDismiss = dismiss)
         Message.FAILED ->
-            OkAlert(stringResource(R.string.error_title), stringResource(R.string.generic_error_try_later), dismiss)
+            OkAlert(stringResource(R.string.error_title), stringResource(R.string.generic_error_try_later), onDismiss = dismiss)
     }
 }
 
 @Composable
-private fun OkAlert(title: String, text: String, onDismiss: () -> Unit) {
+internal fun OkAlert(
+    title: String, text: String, buttonText: String = stringResource(R.string.ok), onDismiss: () -> Unit
+) {
     val blue900 = colorResource(R.color.blue900)
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.ok), style = bodyMediumStyle.copy(color = blue900))
+                Text(text = buttonText, style = bodyMediumStyle.copy(color = blue900))
             }
         },
         title = { Text(text = title, style = bodyMediumStyle.copy(fontSize = 16.sp, color = blue900)) },

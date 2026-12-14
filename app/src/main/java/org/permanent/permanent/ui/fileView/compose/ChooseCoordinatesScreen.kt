@@ -22,8 +22,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,7 +80,6 @@ private val MapSettings =
 fun ChooseCoordinatesScreen(viewModel: ChooseCoordinatesViewModel, onCloseClick: () -> Unit, onDiscard: () -> Unit) {
     val focusManager = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
-    val snackbarHostState = remember { SnackbarHostState() }
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(viewModel.startPlace.toLatLng(), viewModel.startZoom)
     }
@@ -135,15 +132,6 @@ fun ChooseCoordinatesScreen(viewModel: ChooseCoordinatesViewModel, onCloseClick:
                 .imePadding()
                 .padding(24.dp)
         )
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(bottom = 96.dp)
-        )
     }
 
     if (viewModel.showDiscardDialog) {
@@ -168,10 +156,17 @@ fun ChooseCoordinatesScreen(viewModel: ChooseCoordinatesViewModel, onCloseClick:
         }
     }
 
-    LaunchedEffect(viewModel.saveError) {
-        viewModel.saveError?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.saveError = null
+    if (viewModel.showNotRecognized) {
+        OkAlert(
+            stringResource(R.string.coordinates_not_recognized_title),
+            stringResource(R.string.coordinates_not_recognized_message),
+            stringResource(R.string.edit_coordinates)
+        ) { viewModel.showNotRecognized = false }
+    }
+
+    if (viewModel.showSaveFailed) {
+        OkAlert(stringResource(R.string.error_title), stringResource(R.string.generic_error_try_later)) {
+            viewModel.showSaveFailed = false
         }
     }
 }
@@ -248,7 +243,7 @@ private fun CoordinatesField(viewModel: ChooseCoordinatesViewModel, modifier: Mo
                     autoCorrectEnabled = false,
                     imeAction = ImeAction.Done
                 ),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                keyboardActions = KeyboardActions(onDone = { if (viewModel.checkText()) focusManager.clearFocus() }),
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { isFocused = it.isFocused }
@@ -272,15 +267,19 @@ private fun CoordinatesField(viewModel: ChooseCoordinatesViewModel, modifier: Mo
 @Composable
 private fun SaveArea(viewModel: ChooseCoordinatesViewModel, modifier: Modifier) {
     val focusManager = LocalFocusManager.current
-    if (viewModel.showsSave) {
-        SaveButton(
-            isSaving = viewModel.isSaving,
-            onClick = {
-                focusManager.clearFocus()
-                viewModel.onSaveClick()
-            },
-            modifier = modifier
-        )
+    // The box is always there, so the keyboard height is known before Save shows.
+    Box(modifier = modifier) {
+        if (viewModel.showsSave) {
+            SaveButton(
+                isSaving = viewModel.isSaving,
+                onClick = {
+                    if (viewModel.checkText()) {
+                        focusManager.clearFocus()
+                        viewModel.onSaveClick()
+                    }
+                }
+            )
+        }
     }
 }
 

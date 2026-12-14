@@ -25,7 +25,8 @@ class ChooseCoordinatesViewModel(application: Application) : ObservableAndroidVi
         private set
     private var isValid by mutableStateOf(true)
     var showDiscardDialog by mutableStateOf(false)
-    var saveError by mutableStateOf<String?>(null)
+    var showSaveFailed by mutableStateOf(false)
+    var showNotRecognized by mutableStateOf(false)
     // Typed coordinates can be off screen, so the map goes to them. A long press leaves the map still.
     var typedPlace by mutableStateOf<Coordinates?>(null)
         private set
@@ -46,7 +47,14 @@ class ChooseCoordinatesViewModel(application: Application) : ObservableAndroidVi
 
     private val hasChange: Boolean get() = coordinates != opening
 
-    val showsSave: Boolean get() = isValid && hasChange
+    // Save also shows for text that is not a coordinate; a tap then says why it cannot save.
+    val showsSave: Boolean get() = hasChange || !isValid
+
+    // True when the text can be read; otherwise the member is told how to write it.
+    fun checkText(): Boolean {
+        if (!isValid) showNotRecognized = true
+        return isValid
+    }
 
     fun onTextChanged(typed: String) {
         if (isSaving) return
@@ -87,7 +95,7 @@ class ChooseCoordinatesViewModel(application: Application) : ObservableAndroidVi
 
     fun onSaveClick() {
         val fileData = fileData ?: return
-        if (!showsSave || isSaving) return
+        if (!isValid || !hasChange || isSaving) return
         val saved = coordinates
         isSaving = true
         fileRepository.updateRecordCoordinates(fileData, saved, object : IResponseListener {
@@ -98,7 +106,7 @@ class ChooseCoordinatesViewModel(application: Application) : ObservableAndroidVi
 
             override fun onFailed(error: String?) {
                 isSaving = false
-                saveError = error
+                showSaveFailed = true
             }
         })
     }
