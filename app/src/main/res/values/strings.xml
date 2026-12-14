@@ -486,6 +486,9 @@
     <string name="clear_coordinates">Clear coordinates</string>
     <string name="coordinates_discard_title">Discard changes?</string>
     <string name="coordinates_discard_message">Your changes to the coordinates are not saved.</string>
+    <string name="coordinates_not_recognized_title">Coordinates not recognized</string>
+    <string name="coordinates_not_recognized_message">Use decimal degrees, like 31.5493, -97.1467, or degrees and minutes, like 31°32\'N 97°08\'W.</string>
+    <string name="edit_coordinates">Edit coordinates</string>
     <string name="file_info_add_place">Add a place or address…</string>
     <string name="place_add_title">Add a place or address</string>
     <string name="place_custom_title">Custom place or address</string>

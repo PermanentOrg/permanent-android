@@ -1130,7 +1130,11 @@ and milestone pickers share it; it is a lookup, not a save).
 - **Write, coordinates (VSP-1766):** the Choose coordinates sheet (Info tab Location row) calls
   `updateRecordCoordinates(fileData, Coordinates?)`: one PATCH
   `{"location":{"latitude","longitude"}}`, or two nulls to clear. The address fields stay. No V1
-  retry: a failed PATCH shows the generic error (V1 cannot keep the address, see below). Records
+  retry: a failed PATCH shows the alert "Error / Something went wrong. Please try again later."
+  (VSP-1919; emulator, 2026-12-14, Save with the network off) (V1 cannot keep the address, see below).
+  Text that is not a coordinate keeps Save on screen; Save or the keyboard's Done then shows
+  "Coordinates not recognized" with the button "Edit coordinates", and the typed text stays
+  (VSP-1919, app choice: the design leaves the trigger open; emulator 2026-12-14). Records
   the gate rejects save through V1 `record/update` with a `LocnVO` that holds only the
   coordinates, and V1 replaces the address with a looked-up one; clear on those shows the error.
 - **Read, place and address (VSP-1862):** `LocationDTO` and `LocnVO` also decode `name`,
@@ -1154,7 +1158,8 @@ and milestone pickers share it; it is a lookup, not a save).
   open whether Unknown clears the texts). Coordinates are not sent and stay. No V1 retry (V1 cannot
   clear a field); records the gate rejects show the generic error. Search uses the Google Places
   SDK (autocomplete with no type filter, then `NAME` + `ADDRESS_COMPONENTS`); a country code is
-  shown as its name from `CountryCatalog`. Emulator, staging 2026-12-09 (record 96686): name +
+  shown as its name from `CountryCatalog`. The country list opens at the chosen country, and a
+  new search starts at the top (VSP-1919). Emulator, staging 2026-12-09 (record 96686): name +
   street + city with three nulls → 200, shown after a reload; six nulls → 200, line back to the
   placeholder. Emulator, staging 2026-12-10: `approximate` → 200 and "Near Oldfarm" on the row;
   `unknown` with six nulls → 200, shown after a reload; `approximate-uncertain` → 400
