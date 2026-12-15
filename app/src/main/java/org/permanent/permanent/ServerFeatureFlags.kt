@@ -30,8 +30,9 @@ object ServerFeatureFlags {
         get() = FOLDER_DATE_EDIT in enabledNames
 
     // The Info tab's place and address line, under the same switch as Web's picker.
+    // Forced on in staging builds until the server switch is on there; remove before a release.
     val showsPlaceAndAddress: Boolean
-        get() = UNCERTAIN_LOCATIONS in enabledNames
+        get() = BuildConfig.FLAVOR == "staging" || UNCERTAIN_LOCATIONS in enabledNames
 
     fun load(context: Context) {
         val prefs = PreferencesHelper(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
