@@ -1141,8 +1141,8 @@ and milestone pickers share it; it is a lookup, not a save).
   `sublocation` and `postalCode`. `PlaceAddress.from(LocnVO)` builds the six texts, new field
   first, legacy column as fallback (`name ← displayName`, `sublocation ← street number + name`,
   `city ← locality`); `FileData.place` holds it, `null` when all six are empty and no precision is set. With the server
-  flag `uncertain-locations` on (`ServerFeatureFlags.showsPlaceAndAddress`, off on staging
-  2026-12-09), the Location box shows a second line under the coordinates: the place name and
+  flag `uncertain-locations` on (`ServerFeatureFlags.showsPlaceAndAddress`; the server flag was off
+  on staging on 2026-12-15, so staging builds force it on until a release is prepared), the Location box shows a second line under the coordinates: the place name and
   "address, city, state postalCode, country", or "Add a place or address…". The coordinates line
   then shows coordinates only. Flag off: the box is unchanged. `precision` is decoded too
   (`approximate`, `uncertain`, `approximate-uncertain`, `unknown`, or `null`): approximate puts
