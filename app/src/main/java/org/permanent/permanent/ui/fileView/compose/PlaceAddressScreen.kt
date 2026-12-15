@@ -98,7 +98,6 @@ import org.permanent.permanent.viewmodels.PlaceAddressViewModel.Option
 import org.permanent.permanent.viewmodels.PlaceAddressViewModel.Screen
 
 private val FieldShape = RoundedCornerShape(12.dp)
-private val FadeHeight = 48.dp
 private val bodyStyle = TextStyle(fontSize = 14.sp, lineHeight = 24.sp, fontFamily = regularFont)
 private val bodyMediumStyle = bodyStyle.copy(fontFamily = mediumFont)
 private val smallStyle = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontFamily = regularFont)
@@ -282,8 +281,7 @@ private fun FormScreen(viewModel: PlaceAddressViewModel, onCancelClick: () -> Un
     val blue900 = colorResource(R.color.blue900)
     // One per line under the name, the country row last: a field in use brings the next line into view.
     val lines = remember { List(5) { BringIntoViewRequester() } }
-    // Taller than a line, so the line stops above the fade.
-    val lineArea = with(LocalDensity.current) { Rect(0f, 0f, 1f, (48.dp + FadeHeight).toPx()) }
+    val lineArea = with(LocalDensity.current) { Rect(0f, 0f, 1f, 48.dp.toPx()) }
     fun showLine(index: Int) {
         scope.launch {
             delay(400)
@@ -291,60 +289,48 @@ private fun FormScreen(viewModel: PlaceAddressViewModel, onCancelClick: () -> Un
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
-                    .padding(start = 24.dp, end = 24.dp, bottom = FadeHeight),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
-            ) {
-                if (viewModel.place.isUnknown) {
-                    UnknownBox()
-                } else {
-                    PlaceFields(viewModel, lines, ::showLine)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
+            .padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        if (viewModel.place.isUnknown) {
+            UnknownBox()
+        } else {
+            PlaceFields(viewModel, lines, ::showLine)
+        }
+        OptionRow(viewModel, Option.APPROXIMATE, R.string.date_time_approximate)
+        OptionRow(viewModel, Option.UNCERTAIN, R.string.date_time_uncertain)
+        OptionRow(viewModel, Option.UNKNOWN, R.string.date_time_unknown)
+        if (viewModel.showsClear || viewModel.showsSearchRow) {
+            Separator()
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (viewModel.showsClear) {
+                    ActionRow(
+                        iconRes = R.drawable.ic_place_clear,
+                        title = stringResource(R.string.place_clear),
+                        color = error500,
+                        style = bodyStyle,
+                        opensScreen = false,
+                        onClick = viewModel::onClearClick
+                    )
                 }
-                OptionRow(viewModel, Option.APPROXIMATE, R.string.date_time_approximate)
-                OptionRow(viewModel, Option.UNCERTAIN, R.string.date_time_uncertain)
-                OptionRow(viewModel, Option.UNKNOWN, R.string.date_time_unknown)
-                if (viewModel.showsClear || viewModel.showsSearchRow) {
-                    Separator()
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        if (viewModel.showsClear) {
-                            ActionRow(
-                                iconRes = R.drawable.ic_place_clear,
-                                title = stringResource(R.string.place_clear),
-                                color = error500,
-                                style = bodyStyle,
-                                opensScreen = false,
-                                onClick = viewModel::onClearClick
-                            )
-                        }
-                        if (viewModel.showsSearchRow) {
-                            ActionRow(
-                                iconRes = R.drawable.ic_search_middle_grey,
-                                title = stringResource(R.string.place_search_again),
-                                color = blue900,
-                                style = bodyMediumStyle,
-                                opensScreen = true
-                            ) {
-                                focusManager.clearFocus()
-                                viewModel.onSearchRowClick()
-                            }
-                        }
+                if (viewModel.showsSearchRow) {
+                    ActionRow(
+                        iconRes = R.drawable.ic_search_middle_grey,
+                        title = stringResource(R.string.place_search_again),
+                        color = blue900,
+                        style = bodyMediumStyle,
+                        opensScreen = true
+                    ) {
+                        focusManager.clearFocus()
+                        viewModel.onSearchRowClick()
                     }
                 }
             }
-            // The form fades to white before it touches the buttons.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(FadeHeight)
-                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0f), Color.White)))
-            )
         }
         FormButtons(viewModel, onCancelClick)
     }
@@ -546,7 +532,7 @@ private fun FormButtons(viewModel: PlaceAddressViewModel, onCancelClick: () -> U
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            .padding(vertical = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         Box(
@@ -630,7 +616,7 @@ private fun CountryScreen(viewModel: PlaceAddressViewModel) {
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (selected) colorResource(R.color.blue25) else Color.Transparent)
                         .clickable { viewModel.onCountryChosen(country.name) }
-                        .padding(horizontal = 16.dp),
+                        .padding(start = 16.dp, end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -645,7 +631,9 @@ private fun CountryScreen(viewModel: PlaceAddressViewModel) {
                             painter = painterResource(R.drawable.ic_check_circle_green),
                             contentDescription = null,
                             tint = Color.Unspecified,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier
+                                .size(24.dp)
+                                .padding(horizontal = 3.dp, vertical = 4.dp)
                         )
                     }
                 }
