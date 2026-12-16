@@ -1059,7 +1059,8 @@ The clear code stays for when the flag is turned on.
 
 **Folder dates (VSP-1901, 2026-12-07).** Behind the server flag `folder-date-edit`
 (`ServerFeatureFlags.editsFolderDates`; off on staging and production while the server changes a
-folder's date when a file is added). On: a folder's menu shows "Adjust date and time" after Rename
+folder's date when a file is added; staging builds force it on since 2026-12-16, to be removed
+before a release). On: a folder's menu shows "Adjust date and time" after Rename
 for users who can edit it, and a selection of several items with at least one folder gets the same
 row in the selection menu (not at the Shares root). The sheet is the single-date sheet; a complex
 date shows "Coming soon to mobile". Save: `updateRecordDates` with a folder in the list goes to
