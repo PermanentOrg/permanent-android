@@ -26,8 +26,9 @@ object ServerFeatureFlags {
         get() = EDTF_DATE in enabledNames
 
     // Off while the server still changes a folder's date when a file is added to it.
+    // Forced on in staging builds for demos; remove before a release.
     val editsFolderDates: Boolean
-        get() = FOLDER_DATE_EDIT in enabledNames
+        get() = BuildConfig.FLAVOR == "staging" || FOLDER_DATE_EDIT in enabledNames
 
     // The Info tab's place and address line, under the same switch as Web's picker.
     // Forced on in staging builds until the server switch is on there; remove before a release.
